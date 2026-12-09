@@ -1,0 +1,45 @@
+{
+  "version": "0.2.0",
+  "mode": "explicitly labelled scripted UI fixture and setup-only runtime",
+  "browser_transport": "test-only bridge to actual loopback HTTP server; native navigation was blocked by sandbox policy",
+  "calls": [
+    [
+      "GET",
+      "/api/status"
+    ],
+    [
+      "POST",
+      "/api/chat"
+    ],
+    [
+      "POST",
+      "/api/chat"
+    ]
+  ],
+  "checks": [
+    "real local logo assets loaded",
+    "required acknowledgement",
+    "two-turn history transmitted unchanged",
+    "theme toggle",
+    "macOS and Windows guide commands",
+    "selected-model disk recommendation",
+    "privacy link",
+    "conversation cleared",
+    "390px responsive viewport",
+    "setup-only runtime refuses chat",
+    "no JavaScript errors"
+  ],
+  "screenshots": [
+    "01-workspace.png",
+    "02-multiturn-fixture.png",
+    "03-dark-mode.png",
+    "04-setup-mac.png",
+    "05-terminal-mac.png",
+    "06-terminal-windows.png",
+    "07-model-disk-check.png",
+    "08-privacy.png",
+    "09-mobile.png",
+    "10-setup-only.png"
+  ],
+  "platform_note": "The terminal windows in the guide are labeled illustrations, not screenshots taken on actual Mac or Windows devices. Device values are actual Linux sandbox values."
+}

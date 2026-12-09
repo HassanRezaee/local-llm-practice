@@ -1,0 +1,99 @@
+test_workspace (test_browser.BrowserTests.test_workspace) ... skipped 'Set RUN_BROWSER_E2E=1 with Playwright and unrestricted local Chromium'
+test_device_info_has_only_expected_fields (test_device.DeviceTests.test_device_info_has_only_expected_fields) ... ok
+test_existing_weights_skip_download_even_low_disk (test_device.DeviceTests.test_existing_weights_skip_download_even_low_disk) ... ok
+test_low_disk_stops_new_download (test_device.DeviceTests.test_low_disk_stops_new_download) ... ok
+test_setup_never_generates (test_device.DeviceTests.test_setup_never_generates) ... ok
+test_storage_override_and_missing_ancestor (test_device.DeviceTests.test_storage_override_and_missing_ancestor) ... ok
+test_failed_start_does_not_continue (test_runtime.ManagedProcessTests.test_failed_start_does_not_continue) ... ok
+test_subprocess_start_and_shutdown (test_runtime.ManagedProcessTests.test_subprocess_start_and_shutdown) ... ok
+test_actual_loopback_http_exchange (test_runtime.ProtocolTests.test_actual_loopback_http_exchange) ... ok
+test_managed_environment_and_fail_closed (test_runtime.ProtocolTests.test_managed_environment_and_fail_closed) ... ok
+test_marker_observed_without_logging (test_runtime.ProtocolTests.test_marker_observed_without_logging) ... ok
+test_missing_model_prevents_post (test_runtime.ProtocolTests.test_missing_model_prevents_post) ... ok
+test_no_redirect_following (test_runtime.ProtocolTests.test_no_redirect_following) ... ok
+test_occupied_port_refused_before_launch (test_runtime.ProtocolTests.test_occupied_port_refused_before_launch) ... ok
+test_remote_endpoint_rejected (test_runtime.ProtocolTests.test_remote_endpoint_rejected) ... ok
+test_demo_labels (test_runtime.ValidationTests.test_demo_labels) ... ok
+test_model_allowlist (test_runtime.ValidationTests.test_model_allowlist) ... ok
+test_rejects_wrong_types_fields_and_roles (test_runtime.ValidationTests.test_rejects_wrong_types_fields_and_roles) ... ok
+test_valid (test_runtime.ValidationTests.test_valid) ... ok
+test_ack_and_cloud_rejection (test_server.ServerTests.test_ack_and_cloud_rejection) ... ok
+test_assets_and_headers (test_server.ServerTests.test_assets_and_headers) ... ok
+test_busy_reject (test_server.ServerTests.test_busy_reject) ... ok
+test_context_and_selected_model_metadata (test_server.ServerTests.test_context_and_selected_model_metadata) ... ok
+test_followup_passes_prior_exchange_to_runtime (test_server.ServerTests.test_followup_passes_prior_exchange_to_runtime) ... ok
+test_invalid_body (test_server.ServerTests.test_invalid_body) ... ok
+test_origin_host_token_checks (test_server.ServerTests.test_origin_host_token_checks) ... ok
+test_runtime_failure_no_fallback (test_server.ServerTests.test_runtime_failure_no_fallback) ... ok
+test_status_and_chat (test_server.ServerTests.test_status_and_chat) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 6.185s
+
+OK (skipped=1)
+
+--- Node.js history and setup tests ---
+TAP version 13
+# Subtest: first message has no fabricated history
+ok 1 - first message has no fabricated history
+  ---
+  duration_ms: 2.061518
+  type: 'test'
+  ...
+# Subtest: follow-up sends actual question and answer
+ok 2 - follow-up sends actual question and answer
+  ---
+  duration_ms: 0.224292
+  type: 'test'
+  ...
+# Subtest: keeps newest five complete turns
+ok 3 - keeps newest five complete turns
+  ---
+  duration_ms: 0.185204
+  type: 'test'
+  ...
+# Subtest: respects char budget without splitting a pair
+ok 4 - respects char budget without splitting a pair
+  ---
+  duration_ms: 0.186946
+  type: 'test'
+  ...
+# Subtest: omits earliest complete turns if budget exceeded
+ok 5 - omits earliest complete turns if budget exceeded
+  ---
+  duration_ms: 0.177352
+  type: 'test'
+  ...
+# Subtest: Mac commands quote the real project folder, even with apostrophes
+ok 6 - Mac commands quote the real project folder, even with apostrophes
+  ---
+  duration_ms: 0.168449
+  type: 'test'
+  ...
+# Subtest: Windows commands quote the real project path
+ok 7 - Windows commands quote the real project path
+  ---
+  duration_ms: 0.355315
+  type: 'test'
+  ...
+# Subtest: cross-platform instructions do not show a Linux path
+ok 8 - cross-platform instructions do not show a Linux path
+  ---
+  duration_ms: 0.09449
+  type: 'test'
+  ...
+# Subtest: missing diagnostics never show zero as a measurement
+ok 9 - missing diagnostics never show zero as a measurement
+  ---
+  duration_ms: 0.266545
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 63.359586

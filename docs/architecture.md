@@ -1,0 +1,25 @@
+# Architecture and design choices
+
+The educational workflow is intentionally simpler than a clinical application. Python's standard library serves a small static application; Ollama handles model inference. There is no build step or package installation for the application itself.
+
+| Module | Responsibility |
+| --- | --- |
+| `run.py` | Explicit CLI actions: serve, pull, verify, setup, doctor. Owns runtime lifecycle. |
+| `catalog.py` | Static model allowlist, generic examples, fixed educational system prompt. |
+| `runtime.py` | Validate chat shape and local metadata; manage child process; HTTP protocol client. |
+| `server.py` | Exact local routes, response security headers, request token and same-origin checks, generation lock. |
+| `static/app.js` | Page-local conversation state, safe text rendering, prompt catalogue and setup commands. |
+| `static/history.js` | Bounded recent complete message pairs. |
+| `static/setup.js` / `device.py` | OS-specific instructions and local-only device diagnostics. |
+| `static/styles.css` | Responsive, dependency-free visual system. |
+| `tests/` | Validation, loopback API contracts, child-process lifecycle, optional real browser smoke. |
+
+The browser selects up to five most recent complete user/assistant exchanges within a 6,000-character request budget; the backend inserts its fixed system message. It rejects system-role messages and unexpected fields, and verifies the selected model is locally listed immediately before generation. It accepts text only. The model has no tools, documents or external network APIs exposed through this app. One generation is permitted at a time, and a request has a finite timeout. No conversation state is held persistently by the backend.
+
+Managed Ollama starts on `127.0.0.1:11435`, separate from a user's ordinary Ollama instance. It is launched with an explicit `OLLAMA_HOST`, `OLLAMA_NO_CLOUD=1`, debug disabled, and a request to disable supported disk KV caching. The startup output is drained, not saved; the application checks the official cloud-disabled log marker. It does not silently reuse an existing server. The local model check requires a supported tag, a nonempty digest, a meaningful model size and GGUF metadata, and rejects declared remote aliases. This is a conservative operational gate, not a cryptographic provenance guarantee. Ollama may have platform-specific behaviour not covered by our fixture tests.
+
+The setup-only backend is the normal no-model path and cannot generate replies. The test-fixture backend is a separate implementation with explicitly scripted responses, retained for developer regression tests. It cannot send model requests. Demo mode is an intentional CLI selection, never a fallback after live inference fails. The UI is deliberately non-streaming in v0.2 to keep the request lifecycle and error handling simple. It does not auto-save or send output externally. Copying a draft is a user-controlled action with the normal clipboard risks.
+
+## Evidence versus assumptions
+
+The unit and integration tests exercise actual Python HTTP sockets and a managed subprocess fixture; they do not prove live Ollama correctness. The screenshot harness renders the actual HTML/CSS/JS in Chromium and uses a test-only transport bridge to the local demo server, because sandbox policy prevents native navigation to loopback URLs. The bridge is not part of the shipped production UI. Physical-platform installation and live model evaluation remain outstanding; the public educational preview is not a supported clinical application. The terminal illustrations are not native OS screenshots. See [verification](verification.md).
