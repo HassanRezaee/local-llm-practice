@@ -1,4 +1,4 @@
-# Local AI for mental health professionals
+# Note · Local writing assistant
 
 **An educational workspace by [Therapist in the Loop](https://therapistintheloop.org/), with [OneClick Practice](https://www.oneclickreceipts.com/).**
 
@@ -188,7 +188,9 @@ python3 "$HOME/Downloads/local-llm-practice/run.py" --model qwen3:1.7b
 py -3 "$HOME\Downloads\local-llm-practice\run.py" --model qwen3:1.7b
 ```
 
-The app opens in your browser. If not, copy the printed local address, normally `http://127.0.0.1:8766`. Keep the command window open while you use it. Check the selected model and the **On device** status, and acknowledge the educational-use restriction. The first response may take longer as Ollama loads the model.
+The app opens in your browser. If not, copy the printed local address, normally `http://127.0.0.1:8766`. Keep the command window open while you use it. Check the selected model and the **On device** status, and use non-confidential text only. The first response may take longer as Ollama loads the model.
+
+Note accepts up to 12,000 typed characters per message. Its writing shortcuts operate on the most recent reply. Import public standards in References, then select **Review against OPQ** or **Use references**. Relevant passages are selected by local lexical matching, and the exact excerpts used can be inspected beneath the reply. The model cannot establish professional compliance. The larger context can use more memory and make small-model generation slower. Screenshots and verification results from the previous public preview are historical; regenerate them for this release.
 
 The workspace has a white theme and a dark theme, a prompt library, model setup and privacy guidance. Use the sun/moon button to switch themes.
 
@@ -224,9 +226,9 @@ Check whether the model follows the instructions and uses the previous message. 
 
 ### How conversation context works
 
-The workspace resends up to five recent complete user/assistant exchanges with the current request, subject to a combined 6,000-character budget and a 4,096-token model context setting. Older turns are omitted when needed; the interface displays the context limit. It does not train or change the model with each message, and it does not automatically summarize earlier turns. For a longer exchange, ask for a short summary, review it, and use only the safe information you need in a new chat.
+The workspace resends up to five recent complete user/assistant exchanges with the current request, subject to a combined 30,000-character budget and a 12,288-token model context setting (character counts are approximate token budgets). Older turns are omitted when needed; the interface displays the context limit. It does not train or change the model with each message, and it does not automatically summarize earlier turns. For a longer exchange, ask for a short summary, review it, and use only the safe information you need in a new chat.
 
-The displayed conversation is held in working memory for the open page. The app does not intentionally persist conversation history or send it to an external AI provider. Reloading the page does not restore the conversation. **New conversation** clears the displayed history; clearing is not secure erasure of operating-system memory, logs, browser artifacts or backups.
+By default conversations stay in the open page's memory. New conversation opens a fresh thread; old threads remain available until the page closes. Settings allows explicit opt-in to unencrypted local browser history and text or JSON exports. Supported browsers also offer an explicit folder picker. Turning off history removes Note's saved browser entry, but not already exported files or forensic traces. Choose a non-synced folder; browser, OS and backup settings remain your responsibility.
 
 ## 8. When finished, or when something goes wrong
 
@@ -246,7 +248,7 @@ To reclaim model space, close the workspace and use Ollama's own model-managemen
 
 ## Privacy, limitations and professional responsibilities
 
-This project is designed for proportionate use of AI: learning and generic administrative drafting, not processing clinical information. It starts a loopback-only managed runtime, explicitly disables Ollama cloud features, checks the startup marker, restricts model tags, and does not expose tools, web search or external connectors. It does not intentionally log prompts or save conversations. These controls have limitations, and local software cannot guarantee the behaviour of your operating system, browser, other applications or a third-party runtime.
+This project is designed for proportionate use of AI: learning and generic administrative drafting, not processing clinical information. It starts a loopback-only managed runtime, explicitly disables Ollama cloud features, checks the startup marker, restricts model tags, and does not expose tools, web search or external connectors. It does not intentionally log prompts. Conversation persistence is off by default; local browser history and exports are explicit options. These controls have limitations, and local software cannot guarantee the behaviour of your operating system, browser, other applications or a third-party runtime.
 
 Read [SECURITY.md](SECURITY.md) before use. Avoid identifiable or confidential material, including indirectly identifying case details. Do not rely on this application for clinical decisions, diagnosis, treatment, crisis intervention or record keeping. Review all generated text and independently verify facts and references.
 
@@ -256,7 +258,7 @@ For further reading: [Ollama local-only configuration](https://docs.ollama.com/f
 
 ## For developers and contributors
 
-The application uses Python's standard library and plain HTML, CSS and JavaScript. No additional Python packages are required for normal operation. It binds to `127.0.0.1`, with the application on port 8766 and its managed Ollama runtime on port 11435. Do not expose either service to the internet or a local network.
+The application uses Python's standard library and plain HTML, CSS and JavaScript. No additional Python packages are required for normal operation. Optional local PDF text extraction requires Python's pypdf package (install in your local Python environment); text/Markdown import and pasted excerpts require no dependency. It binds to `127.0.0.1`, with the application on port 8766 and its managed Ollama runtime on port 11435. Do not expose either service to the internet or a local network.
 
 From the extracted project directory, run the regression suite:
 

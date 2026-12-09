@@ -1,3 +1,5 @@
+> Historical evidence for the previous public preview. The Note redesign requires new browser, live-model and packaging verification; see [Note acceptance review](note-release-review.md).
+
 # Verification and acceptance protocol · v0.2.0
 
 Development environment: Linux, Python 3.13, Chromium. The runtime is standard-library Python. Test and development commands:

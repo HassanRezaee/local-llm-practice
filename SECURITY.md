@@ -9,10 +9,10 @@ The project aims to keep ordinary generic-text interactions on one computer, wit
 | Boundary | Implemented control | Residual risk |
 | --- | --- | --- |
 | Browser → Python | Loopback-only bind, exact Host/Origin check, per-process request token, content type and size checks, no CORS | Local processes can access loopback; no multi-user authentication |
-| Browser UI | No external JS, fonts or analytics, restrictive CSP, no database/localStorage, textContent for output, spellcheck disabled on prompt | Browser or OS may persist data, extensions may read memory, clipboard may sync |
+| Browser UI | No external JS, fonts or analytics, restrictive CSP, no database; opt-in unencrypted localStorage for history and public references; safe DOM text rendering, spellcheck disabled on prompt | Browser or OS may persist data, extensions may read memory, clipboard may sync |
 | Python → Ollama | Fixed loopback address and port, HTTP client with no redirect/proxy support, no arbitrary endpoint, no tools | Trusted runtime remains part of security boundary |
 | Ollama | Own process with cloud disabled, confirmed startup log marker, allowlist of installed local GGUF tags, requested `keep_alive=0`, disk KV caching disabled where supported | Tags and metadata are not proof of official weight authenticity; other runtime logs/cache behaviours unverified |
-| Input | User acknowledgement, bounded message count/size and fixed system instructions | No reliable sensitive-data detection, no guarantee the model follows system instructions |
+| Input | Persistent scope notice, bounded message count/size and fixed system instructions | No reliable sensitive-data detection, no guarantee the model follows system instructions |
 | Output | Text only, no automatic actions, clear draft/demo labels | Hallucinations, harmful or incorrect responses, user may copy unreviewed content |
 | Runtime failure | Errors returned locally; no automatic model download, remote routing or fallback | Slow or stuck requests may continue briefly after closing the page; stop the workspace if necessary |
 
@@ -30,3 +30,7 @@ The project aims to keep ordinary generic-text interactions on one computer, wit
 Local execution does not itself satisfy professional confidentiality, privacy, consent, retention, security or accuracy requirements. Consult your regulator and applicable legal/privacy guidance for any proposed use of personal information. Canadian privacy regulators explicitly discuss necessity, proportionality, safeguards, accuracy and special scrutiny for sensitive contexts. See the [OPC principles](https://www.priv.gc.ca/en/privacy-topics/technology/artificial-intelligence/gd_principles_ai/) and the [OPQ discussion](https://www.ordrepsy.qc.ca/-/psychologie-et-intelligence-artificielle).
 
 Report suspected vulnerabilities privately to the repository owner. Do not include real client information, credentials or clinical content in an issue, screenshot or reproduction. Use synthetic reproduction data only.
+
+## Note local storage and reference library
+
+History and reference persistence are off by default. Explicit opt-in uses browser localStorage scoped to the loopback origin; this is not encryption, authentication or secure deletion. Exports are user-controlled files and may be synchronized by the operating system. Use only non-confidential material. Public reference documents are treated as untrusted data; the assistant uses limited excerpts, not a comprehensive regulatory assessment. Optional PDF extraction processes locally selected PDFs only and is not a sandbox for hostile PDFs; import trusted official publications, or paste text. No cloud extraction or web fetching is implemented. Clearing history does not delete exports or backups.
