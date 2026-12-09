@@ -1,26 +1,36 @@
-> Historical evidence for the previous public preview. The Note redesign requires new browser, live-model and packaging verification; see [Note acceptance review](note-release-review.md).
+# Verification and acceptance · v0.2.0
 
-# Verification and acceptance protocol · v0.2.0
+## macOS acceptance record · 9 December 2026
 
-Development environment: Linux, Python 3.13, Chromium. The runtime is standard-library Python. Test and development commands:
+Run on the project Mac with Python 3.10.0, Node.js, Playwright, Google Chrome 158.0.8127.108 and Ollama 0.40.21. No user conversations, client material, imported documents or model weights were included in this repository or test evidence. All prompts and references were synthetic.
+
+| Check | Result |
+| --- | --- |
+| Python unit, integration and Chromium browser suite | 31 passed; no skips |
+| JavaScript history, persistence, retrieval and context tests | 12 passed |
+| Note subprocess startup fixture | Passed 10 consecutive runs on this Mac. The reported pre-existing macOS timeout was not reproduced; the startup marker check remains enabled. The original `main` version also passed when checked. |
+| Chromium interaction coverage | Note and OneClick branding, timestamps, per-message copy, model selection, long prompt, conversation restore, rename/delete, text-file reference import, source excerpts, all 11 writing shortcuts, TXT/JSON/folder exports, request-error retry, theme and mobile layouts |
+| Real inference | Installed `qwen3:1.7b` generated a reply to a 7,105-character synthetic prompt and a follow-up. Both responses were real local model output, not fixtures. |
+| Local-only evidence | `/api/status` reported `cloud_disabled_marker: true`; listeners were on `127.0.0.1:8766` and `127.0.0.1:11435`; all 13 browser requests during live inference stayed on `127.0.0.1`; no external browser request was observed. |
+| Responsive visual review | Inspected chat, prompt ideas, setup, references, settings and privacy views at desktop and mobile sizes. Refreshed captures are in `screenshots/`. |
+| PDF extraction | Not run because optional `pypdf` is not installed. Text-file import and local excerpt retrieval were verified. |
+| Windows, offline-network operation, independent security or clinical review | Not tested in this run. |
+
+The real-inference run used the app's separate managed Ollama process. Its configured host was `127.0.0.1:11435`, with `OLLAMA_NO_CLOUD=1`; the startup marker was required before the app reported ready. Browser CSP restricts network connections to `'self'`. This is evidence for the tested configuration, not proof about the operating system, browser extensions, keyboard services, backups or other applications. The network was not disconnected during this run, so this record does not claim an offline-network test.
+
+The installed model list contained only `qwen3:1.7b`. Model selection behavior was exercised with a multi-model local fixture in Chromium; switching between independently installed real models was not possible on this device.
+
+## Reproduce the checks
 
 ```bash
-python -m unittest discover -s tests -v
+python3 -m unittest discover -s tests -v
 node --test tests/test_history.js
 node --check practice_local/static/app.js
-node --check practice_local/static/setup.js
-python scripts/ui_walkthrough.py
+node --check practice_local/static/workspace.js
+RUN_BROWSER_E2E=1 CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" python3 -m unittest tests.test_browser -v
+CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" python3 scripts/ui_walkthrough.py
 ```
 
-Results: 27 Python tests passed, 1 optional native-browser test skipped, 9 JavaScript tests passed. The browser harness exercised actual rendered source with real loopback HTTP requests via a development-only bridge, verified the payload of the second turn, checked the two themes, OS selection, copyable commands, disk guidance, clearing, mobile layout, and setup-only behavior. See `ui-verification.json`. Native Chromium navigation to a loopback server was separately attempted and blocked by administrator policy (`ERR_BLOCKED_BY_ADMINISTRATOR`). The captured screenshots are from the implemented UI. All fixture replies are explicitly labelled as such. No native macOS/Windows screenshots or actual Ollama responses have been produced here. The command-window examples are illustrations.
+For actual inference, use `python3 run.py verify --model qwen3:1.7b` for the fixed synthetic check, or start Note with `python3 run.py --model qwen3:1.7b` and try generic, fictional or public text. The app does not silently substitute a cloud response. Do not enter confidential or client information.
 
-## Live acceptance on the clinician's own computer
-
-1. Install Python and Ollama from official sources. Extract the project. Use `doctor` to record Python version, model-drive free space and installed memory. Download a supported model with `pull` while connected to the network. Existing weights in the same model store are reused.
-2. Disconnect Wi-Fi, Ethernet and tethering. Run `verify --model qwen3:1.7b` using the appropriate full-path Python command from the guide. Confirm the actual generated text, runtime version, local digest, cloud-disabled marker and timing. This fixed test prompt uses no client material. The application does not itself certify that every network connection is disabled.
-3. Start the workspace with `--model qwen3:1.7b`. Confirm the installed model is selected and the On device indicator appears. Send the fictional practice-email example, then “Make it shorter.” Review whether the reply refers to the previous text. Try the English-to-French exercise.
-4. Verify new chat clears displayed messages and acknowledgement. Reload and confirm the application does not restore chat history. Run the same test in both themes.
-5. With no network, verify both the UI and model continue to work. Check listeners with `lsof -nP -iTCP:8766 -iTCP:11435 -sTCP:LISTEN` on Mac or `Get-NetTCPConnection -LocalPort 8766,11435 -State Listen` on Windows; they should bind only to loopback. Stop using Ctrl+C and confirm the managed listeners are gone.
-6. With the selected model unavailable, confirm chat fails locally rather than initiating a download or switching to a cloud provider. Do not disable the startup-marker guard.
-
-Record only fictional prompts, versions and technical evidence. Do not upload clinical or identifiable data to an issue or test report. A successful offline run is useful evidence for that configuration, not certification or a complete security assessment. Actual Ollama inference and macOS/Windows acceptance remain outstanding for a supported release; independent security review is pending. The public educational preview is limited to generic, fictional and public information, with no clinical use. The interface is currently English; French examples and a French setup guide are provided.
+Screenshots from the UI walkthrough use explicitly labelled scripted replies. The native browser tests use a local scripted runtime; only the separate live inference run above used Ollama.

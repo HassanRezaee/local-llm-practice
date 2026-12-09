@@ -1,12 +1,19 @@
-# Note workspace redesign — acceptance before main
+# Note workspace redesign — acceptance record
 
-This branch replaces the old branding with Note; adapts Remy's message-group, avatar, timestamp, copy and history behavior to the existing dependency-free browser interface; adds a longer composer, explicit local chat history, file exports and local public reference library. It removes the per-message acknowledgement from both browser and API. It retains the educational/non-confidential scope and loopback/cloud-disabled controls. It does not promise compliance. Existing screenshot/verification evidence is historical.
+Reviewed the implementation at commit `54d694165b0ea5b96ffb2d1595c0100bcaa476db` on macOS before merging to `main`. This work retains the educational, non-confidential scope and local-only runtime checks.
 
-## Local acceptance
-1. Preserve any local uncommitted work. Fetch the note-workspace-redesign branch and check for changes to main.
-2. Stop only the existing local-llm-practice run.py instance and its owned managed Ollama on port 11435; do not kill unrelated Python or Ollama processes. Preserve downloaded model weights and local data.
-3. Run Python unit tests, Node tests, optional actual browser smoke, and a real Ollama synthetic long prompt + follow-up using the already-installed model. Investigate the macOS startup-fixture timeout reproduced on the original main; do not weaken the cloud-disabled marker check.
-4. Inspect desktop/mobile, light/dark; verify no external requests; test long text, shortcut buttons, failed request recovery, model switching, chat restore only after opting in, rename, delete, folder export, reference import, source excerpts, and grounding.
-5. PDF extraction is optional (pypdf); text/Markdown and paste work without dependencies. Verify PDF import with a synthetic public PDF if installed. No scanned PDF OCR is bundled.
-6. Regenerate screenshots and verification evidence for the release if publishing them; rebuild MANIFEST.sha256 from tracked files except the manifest itself after any changes. Do not commit actual conversations, reference documents, local logs or weights.
-7. Fast-forward or reconcile main only after local validation. Start a single real local instance at 127.0.0.1:8766 with the installed preferred model and open the browser. No deployment or hosted inference is necessary.
+## Outcome
+
+- The local checkout was clean before review. The prior Note process on port 8766 and its owned Ollama child on 11435 were stopped. The separate Ollama desktop service and installed model weights were left intact.
+- The Python and Chromium browser suite passed: 31 tests, zero skips. All 12 JavaScript tests and syntax checks passed. The subprocess startup fixture passed 10 consecutive runs on this Mac; the reported pre-existing macOS timeout did not reproduce on the original `main` or redesign branch. The cloud-disabled marker guard was not weakened.
+- Actual Chrome interaction covered Note and OneClick branding, Remy-style messages and timestamps, copy controls, long prompts, two-model selection with a local fixture, conversation history opt-in, rename and delete, local reference persistence and text-file import, cited source excerpts, all 11 writing shortcuts, TXT/JSON/folder exports, responsive layouts and recovery after a local request failure.
+- The installed `qwen3:1.7b` model generated replies to a 7,105-character synthetic prompt and follow-up. The app reported the cloud-disabled marker. Browser requests stayed on loopback, and listeners bound to `127.0.0.1:8766` and `127.0.0.1:11435`.
+- README screenshots and verification evidence were refreshed from native Chromium on macOS. The browser walkthrough uses explicitly labelled scripted responses; it is separate from the live inference run.
+
+The browser test harness was adjusted to use element waits compatible with the restrictive Content Security Policy and to select the excerpt attached to the assistant reply. The screenshot walkthrough now visits the loopback server so local browser storage works under the real origin. These changes are confined to verification and presentation; local-only runtime checks remain unchanged.
+
+## Limits
+
+PDF extraction was not tested because optional `pypdf` is not installed; text import and local excerpt retrieval passed. Only `qwen3:1.7b` was installed, so model switching used a multi-model test fixture. Windows, offline-network operation and independent security or clinical review were not tested. No compliance or confidentiality certification is implied.
+
+See [verification](verification.md), [test results](test-results.txt) and [UI evidence](ui-verification.json) for the recorded run and commands.

@@ -8,9 +8,9 @@ Learn how to install, run and evaluate an AI language model on your own computer
 
 > **Important:** Use this software only with fictional, generic or public information. Do not enter client information, clinical notes, recordings, case histories or other confidential material. This application has not been independently security-audited or clinically validated. Running AI locally is not, by itself, a guarantee of confidentiality or legal compliance. [Read the privacy and scope guidance](SECURITY.md).
 
-![Local AI workspace with Therapist in the Loop and OneClick branding](docs/screenshots/01-workspace.png)
+![Note local writing workspace with OneClick branding](docs/screenshots/01-workspace.png)
 
-*Screenshot of the implemented interface in a labelled software test mode. No live model response is represented. The normal application uses the installed model, not scripted replies.*
+*Fresh macOS Chromium screenshot in clearly labelled test mode. Fixture replies are scripted; normal chat uses the installed local model.*
 
 [Français : guide de démarrage](docs/demarrage-fr.md) · [Prompting exercises](docs/prompting.md) · [Technical verification](docs/verification.md)
 
@@ -170,7 +170,7 @@ py -3 "$HOME\Downloads\local-llm-practice\run.py" verify --model qwen3:1.7b
 
 The command starts a separate Ollama instance on the local computer, checks for its documented cloud-disabled startup marker, and sends a fixed fictional prompt. Successful output includes the generated text, runtime version, installed model digest and timing fields, followed by a `PASS` message. If any check fails, the command stops; it does not invent a response or switch to a cloud service. Do not bypass the check.
 
-**This is your own acceptance test**, not a certification of security. The script cannot determine whether all of your network connections really are disconnected. At the time of this educational preview, the maintainers' automated tests use protocol fixtures; actual model inference on native Mac and Windows hardware remains to be validated. See [what has and has not been tested](docs/verification.md).
+**This is your own acceptance test**, not a certification of security. The script cannot determine whether all of your network connections really are disconnected. A real synthetic inference run on a Mac is recorded in [verification](docs/verification.md); Windows inference and installation have not been tested here.
 
 ## 7. Start a conversation
 
@@ -190,11 +190,17 @@ py -3 "$HOME\Downloads\local-llm-practice\run.py" --model qwen3:1.7b
 
 The app opens in your browser. If not, copy the printed local address, normally `http://127.0.0.1:8766`. Keep the command window open while you use it. Check the selected model and the **On device** status, and use non-confidential text only. The first response may take longer as Ollama loads the model.
 
-Note accepts up to 12,000 typed characters per message. Its writing shortcuts operate on the most recent reply. Import public standards in References, then select **Review against OPQ** or **Use references**. Relevant passages are selected by local lexical matching, and the exact excerpts used can be inspected beneath the reply. The model cannot establish professional compliance. The larger context can use more memory and make small-model generation slower. Screenshots and verification results from the previous public preview are historical; regenerate them for this release.
+Note accepts up to 12,000 typed characters per message. Its writing shortcuts operate on the most recent reply. Import public standards in References, then select **Review against OPQ** or **Use references**. Relevant passages are selected by local lexical matching, and the exact excerpts used can be inspected beneath the reply. The model cannot establish professional compliance. The larger context can use more memory and make small-model generation slower. Refreshed desktop and mobile screenshots use explicitly labelled scripted replies; they do not represent live model output.
 
 The workspace has a white theme and a dark theme, a prompt library, model setup and privacy guidance. Use the sun/moon button to switch themes.
 
 ![Dark theme of the local workspace](docs/screenshots/03-dark-mode.png)
+
+![Reference library on desktop](docs/screenshots/15-references.png)
+
+![Reference library on mobile](docs/screenshots/12-mobile-references.png)
+
+![Conversation settings on mobile](docs/screenshots/13-mobile-settings.png)
 
 ### Try these three messages in the same conversation
 
@@ -271,11 +277,14 @@ Use `python3` or `py -3` if necessary. Node.js is only required for the JavaScri
 
 | Verification | Status for this preview |
 | --- | --- |
-| Python regression suite | 27 passed; 1 optional native-browser test skipped in the development environment |
-| JavaScript tests | 9 passed |
-| Rendered UI and multi-turn requests | Tested using the local backend and a labelled fixture |
-| Actual Ollama generation | Native-device acceptance pending |
-| Native Mac and Windows installations | Pending |
+| Python and Chromium browser tests | 31 passed on macOS with Playwright and Chrome |
+| JavaScript tests | 12 passed |
+| Desktop and mobile UI | Inspected at 375, 390, 768 and 1440 px; screenshots refreshed |
+| Actual Ollama generation | Qwen3 1.7B handled a 7,105-character synthetic prompt and follow-up locally |
+| Local-only behavior | Cloud-disabled startup marker verified; browser requests stayed on loopback; no external requests observed |
+| macOS subprocess startup fixture | Passed 10 consecutive runs; reported pre-existing timeout not reproduced |
+| PDF import | Not run; optional `pypdf` package is absent. Text-file import was verified |
+| Windows and independent review | Not tested here; security and clinical review remain pending |
 | Independent security and clinical review | Pending; no clinical use supported |
 
 Report bugs using only fictional data. Report suspected security issues privately to the maintainer, rather than posting confidential content in GitHub issues. Contributions are welcome to improve the installation guide, accessibility, model verification and AI-literacy exercises. Please do not add clinical workflows without a separate safety and governance review.

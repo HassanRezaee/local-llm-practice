@@ -1,24 +1,78 @@
 {
   "version": "0.2.0",
   "mode": "explicitly labelled scripted UI fixture and setup-only runtime",
-  "browser_transport": "test-only bridge to actual loopback HTTP server; native navigation was blocked by sandbox policy",
+  "browser_transport": "Native Chromium navigation and HTTP requests to the loopback fixture server; no Ollama inference",
   "calls": [
     [
       "GET",
+      "127.0.0.1:51511",
+      "/"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/styles.css"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/history.js"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/workspace.js"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/setup.js"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/app.js"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/icon.svg"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/oneclick.png"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
       "/api/status"
     ],
     [
-      "POST",
-      "/api/chat"
+      "GET",
+      "127.0.0.1:51511",
+      "/icon.svg"
     ],
     [
       "POST",
+      "127.0.0.1:51511",
+      "/api/chat"
+    ],
+    [
+      "GET",
+      "127.0.0.1:51511",
+      "/remy-avatar.png"
+    ],
+    [
+      "POST",
+      "127.0.0.1:51511",
       "/api/chat"
     ]
   ],
   "checks": [
-    "real local logo assets loaded",
-    "required acknowledgement",
+    "Note and OneClick assets load locally",
+    "all browser requests stay on loopback",
+    "no mandatory acknowledgement; writing shortcuts",
     "two-turn history transmitted unchanged",
     "theme toggle",
     "macOS and Windows guide commands",
@@ -26,6 +80,7 @@
     "privacy link",
     "conversation cleared",
     "390px responsive viewport",
+    "prompt, reference, settings and privacy views at mobile and desktop",
     "setup-only runtime refuses chat",
     "no JavaScript errors"
   ],
@@ -39,7 +94,13 @@
     "07-model-disk-check.png",
     "08-privacy.png",
     "09-mobile.png",
-    "10-setup-only.png"
+    "10-setup-only.png",
+    "11-mobile-prompts.png",
+    "12-mobile-references.png",
+    "13-mobile-settings.png",
+    "14-mobile-privacy.png",
+    "15-references.png",
+    "16-settings.png"
   ],
-  "platform_note": "The terminal windows in the guide are labeled illustrations, not screenshots taken on actual Mac or Windows devices. Device values are actual Linux sandbox values."
+  "platform_note": "Captured on macOS using local Chromium; terminal windows in the guide are labeled illustrations, not native terminal screenshots."
 }
