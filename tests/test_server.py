@@ -11,7 +11,7 @@ class ServerTests(unittest.TestCase):
     def setUp(self):
         self.server=LocalServer(0,DemoRuntime()); self.thread=threading.Thread(target=self.server.serve_forever,daemon=True); self.thread.start()
         self.headers={"Origin":self.server.origin,"X-Practice-Token":self.server.token,"Content-Type":"application/json"}
-        self.payload={"model":"qwen3:4b","acknowledged":True,"messages":[{"role":"user","content":PROMPTS[0]["prompt"]}]}
+        self.payload={"model":"qwen3:4b","messages":[{"role":"user","content":PROMPTS[0]["prompt"]}]}
     def tearDown(self):
         self.server.shutdown();self.server.server_close();self.thread.join()
     def request(self,method,path,body=None,headers=None):
@@ -22,7 +22,7 @@ class ServerTests(unittest.TestCase):
     def post(self,payload=None,headers=None):
         return self.request("POST","/api/chat",json.dumps(self.payload if payload is None else payload),self.headers if headers is None else headers)
     def test_assets_and_headers(self):
-        for p in ("/","/app.js","/styles.css","/icon.svg","/oneclick.png","/til-wordmark.png","/setup.js","/history.js"):
+        for p in ("/","/app.js","/styles.css","/icon.svg","/oneclick.png","/til-wordmark.png","/setup.js","/history.js","/workspace.js","/remy-avatar.png"):
             status,h,b=self.request("GET",p);self.assertEqual(status,200);self.assertEqual(h["Cache-Control"],"no-store");self.assertIn("connect-src 'self'",h["Content-Security-Policy"]);self.assertNotIn("Access-Control-Allow-Origin",h)
         self.assertEqual(self.request("GET","/../../README.md")[0],404)
         self.assertEqual(self.request("GET","/api/status?x=1")[0],404)
@@ -33,13 +33,13 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(self.post(headers=h)[0],403)
         self.assertEqual(self.request("GET","/api/status",headers={"Host":"evil.example"})[0],403)
         self.assertEqual(self.request("OPTIONS","/api/chat")[0],403)
-    def test_ack_and_cloud_rejection(self):
+    def test_unexpected_field_and_cloud_rejection(self):
         self.assertEqual(self.post({**self.payload,"acknowledged":False})[0],400)
         self.assertEqual(self.post({**self.payload,"model":"cloud-model"})[0],400)
     def test_invalid_body(self):
         self.assertEqual(self.request("POST","/api/chat","{",self.headers)[0],400)
         self.assertEqual(self.request("POST","/api/chat","{}",{**self.headers,"Content-Type":"text/plain"})[0],415)
-        self.assertEqual(self.request("POST","/api/chat","x"*100001,self.headers)[0],413)
+        self.assertEqual(self.request("POST","/api/chat","x"*250001,self.headers)[0],413)
     def test_busy_reject(self):
         with self.server.generation:
             self.assertEqual(self.post()[0],429)
@@ -54,7 +54,7 @@ class ServerTests(unittest.TestCase):
         payload = json.loads(raw)
         self.assertEqual(code, 200)
         self.assertEqual(payload["preferred_model"], "qwen3:1.7b")
-        self.assertEqual(payload["context"], {"max_messages": 11, "max_chars": 6000})
+        self.assertEqual(payload["context"], {"max_messages": 11, "max_chars": 30000, "max_message_chars": 18000, "max_input_chars": 12000})
         self.assertIn("free_bytes", payload["device"])
 
     def test_followup_passes_prior_exchange_to_runtime(self):
@@ -68,3 +68,13 @@ class ServerTests(unittest.TestCase):
         code, _, _=self.post({**self.payload,"messages":history})
         self.assertEqual(code,200)
         self.assertEqual(recorded,[history])
+
+    def test_long_prompt_without_checkbox(self):
+        code, _, _ = self.post({"model":"qwen3:4b","messages":[{"role":"user","content":"texte " * 1800}]})
+        self.assertEqual(code, 200)
+
+    def test_reference_extraction_rejects_invalid_data(self):
+        code, _, raw = self.request("POST","/api/references/extract",json.dumps({"pdf":"aGVsbG8="}),self.headers)
+        self.assertEqual(code, 422)
+        self.assertIn("error",json.loads(raw))
+        self.assertEqual(self.request("POST","/api/references/extract","{}",{"Origin":"https://example.com","Content-Type":"application/json"})[0],403)

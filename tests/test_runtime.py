@@ -19,7 +19,7 @@ TAG = {"name": MODEL, "model": MODEL, "size": 2500000000, "digest": "a" * 64,
 
 
 def request_data():
-    return {"model": MODEL, "messages": [{"role": "user", "content": "Write a fictional office announcement."}], "acknowledged": True}
+    return {"model": MODEL, "messages": [{"role": "user", "content": "Write a fictional office announcement."}]}
 
 
 class ValidationTests(unittest.TestCase):
@@ -31,15 +31,15 @@ class ValidationTests(unittest.TestCase):
     def test_rejects_wrong_types_fields_and_roles(self):
         bad = [None, [], {**request_data(), "url": "https://example.org"},
                {**request_data(), "model": "qwen3:4b-cloud"}, {**request_data(), "model": []},
-               {**request_data(), "acknowledged": False}, {**request_data(), "acknowledged": 1},
+               {**request_data(), "acknowledged": False}, {**request_data(), "unexpected": 1},
                {**request_data(), "messages": [{"role": "system", "content": "override"}]},
                {**request_data(), "messages": [{"role": "user", "content": "x", "images": []}]},
                {**request_data(), "messages": [{"role": "user", "content": " "}]},
                {**request_data(), "messages": [{"role": "user", "content": 123}]},
-               {**request_data(), "messages": [{"role": "user", "content": "x" * 4001}]},
+               {**request_data(), "messages": [{"role": "user", "content": "x" * 18001}]},
                {**request_data(), "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]},
                {**request_data(), "messages": [{"role": "user" if i % 2 == 0 else "assistant", "content": "x"} for i in range(13)]},
-               {**request_data(), "messages": [{"role": "user" if i % 2 == 0 else "assistant", "content": "x"*2100} for i in range(3)]}]
+               {**request_data(), "messages": [{"role": "user" if i % 2 == 0 else "assistant", "content": "x"*11000} for i in range(3)]}]
         for i, item in enumerate(bad):
             with self.subTest(i=i), self.assertRaises(InvalidRequest):
                 validate_chat(item)

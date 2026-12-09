@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run TIL Local AI. Requires Python 3.10+; no packages to install."""
+"""Run Note. Requires Python 3.10+; no packages to install."""
 from __future__ import annotations
 import argparse
 import json
@@ -15,7 +15,7 @@ from practice_local.server import LocalServer
 
 def serve(runtime, port, open_browser, model=DEFAULT_MODEL):
     with LocalServer(port, runtime, model) as server:
-        print(f"TIL Local AI: {server.origin}", flush=True)
+        print(f"Note: {server.origin}", flush=True)
         print("Use only generic or fictional content. Ctrl+C closes this workspace.", flush=True)
         if open_browser:
             threading.Timer(0.25, lambda: webbrowser.open(server.origin)).start()

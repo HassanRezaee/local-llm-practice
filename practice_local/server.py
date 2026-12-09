@@ -8,12 +8,14 @@ import secrets
 import threading
 from .catalog import DEFAULT_MODEL, MODELS, PROMPTS
 from .device import device_info
-from .runtime import InvalidRequest, RuntimeUnavailable, validate_chat
+from .runtime import InvalidRequest, RuntimeUnavailable, validate_chat, MAX_CHARS, MAX_MESSAGE_CHARS, MAX_INPUT_CHARS, MAX_MESSAGES
+from .references import extract_pdf, ReferenceError, MAX_PDF_BODY
 
 STATIC = Path(__file__).resolve().parent / "static"
-MAX_BODY = 100_000
+MAX_BODY = 250_000
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"), "/styles.css": ("styles.css", "text/css; charset=utf-8"), "/icon.svg": ("icon.svg", "image/svg+xml")}
 ASSETS.update({"/oneclick.png": ("oneclick.png", "image/png"), "/til-wordmark.png": ("til-wordmark.png", "image/png"), "/setup.js": ("setup.js", "text/javascript; charset=utf-8"), "/history.js": ("history.js", "text/javascript; charset=utf-8")})
+ASSETS.update({"/workspace.js": ("workspace.js", "text/javascript; charset=utf-8"), "/remy-avatar.png": ("remy-avatar.png", "image/png")})
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
 
 
@@ -85,25 +87,31 @@ class Handler(BaseHTTPRequestHandler):
             except RuntimeUnavailable:
                 status = {"demo": False, "ready": False, "models": [], "cloud_disabled_marker": False}
             return self._json(200, {**status, "token": self.server.token, "catalog": MODELS, "device": device_info(), "preferred_model": self.server.preferred_model,
-                                    "project_root": str(STATIC.parents[1]), "context": {"max_messages": 11, "max_chars": 6000},
+                                    "project_root": str(STATIC.parents[1]), "context": {"max_messages": MAX_MESSAGES, "max_chars": MAX_CHARS, "max_message_chars": MAX_MESSAGE_CHARS, "max_input_chars": MAX_INPUT_CHARS},
                                     "prompts": [{k: v for k, v in p.items() if k != "reply"} for p in PROMPTS]})
         return self._error(404, "Not found.")
 
     def do_POST(self):
         if not self._host_ok() or self.headers.get_all("Origin", []) != [self.server.origin] or not secrets.compare_digest(self.headers.get("X-Practice-Token", "").encode(), self.server.token.encode()):
             return self._error(403, "Request not from this workspace.")
-        if self.path != "/api/chat":
+        if self.path not in {"/api/chat", "/api/references/extract"}:
             return self._error(404, "Not found.")
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
             return self._error(415, "Expected a JSON request.")
+        limit = MAX_PDF_BODY if self.path == "/api/references/extract" else MAX_BODY
         lengths = self.headers.get_all("Content-Length", [])
-        if len(lengths) != 1 or not lengths[0].isdigit() or len(lengths[0]) > 8 or not 0 < int(lengths[0]) <= MAX_BODY:
+        if len(lengths) != 1 or not lengths[0].isdigit() or len(lengths[0]) > 8 or not 0 < int(lengths[0]) <= limit:
             return self._error(413, "Request is too large or missing a length.")
         try:
             raw = self.rfile.read(int(lengths[0]))
             if len(raw) != int(lengths[0]):
                 return self._error(400, "Incomplete request.")
-            model, messages = validate_chat(json.loads(raw.decode("utf-8")))
+            data = json.loads(raw.decode("utf-8"))
+            if self.path == "/api/references/extract":
+                return self._json(200, {"text": extract_pdf(data)})
+            model, messages = validate_chat(data)
+        except ReferenceError as exc:
+            return self._error(422, str(exc))
         except (ValueError, OSError, RecursionError):
             return self._error(400, "Invalid JSON request.")
         except InvalidRequest as exc:

@@ -16,7 +16,10 @@ from .device import available_disk_bytes, model_directory
 HOST = "127.0.0.1"
 PORT = 11435
 MAX_REPLY = 2_000_000
-MAX_CHARS = 6000
+MAX_CHARS = 30_000
+MAX_MESSAGE_CHARS = 18_000
+MAX_INPUT_CHARS = 12_000
+MAX_MESSAGES = 11
 
 class RuntimeUnavailable(Exception):
     pass
@@ -26,14 +29,12 @@ class InvalidRequest(Exception):
 
 
 def validate_chat(data):
-    if not isinstance(data, dict) or set(data) != {"model", "messages", "acknowledged"}:
+    if not isinstance(data, dict) or set(data) != {"model", "messages"}:
         raise InvalidRequest("Invalid chat request.")
     model, messages = data["model"], data["messages"]
     if not isinstance(model, str) or model not in MODELS:
         raise InvalidRequest("Choose one of the supported local models.")
-    if data["acknowledged"] is not True:
-        raise InvalidRequest("Confirm that your text contains no client information.")
-    if not isinstance(messages, list) or not 1 <= len(messages) <= 11 or len(messages) % 2 != 1:
+    if not isinstance(messages, list) or not 1 <= len(messages) <= MAX_MESSAGES or len(messages) % 2 != 1:
         raise InvalidRequest("Start a new conversation before continuing.")
     total = 0
     clean = []
@@ -42,7 +43,7 @@ def validate_chat(data):
         if not isinstance(item, dict) or set(item) != {"role", "content"} or item["role"] != expected:
             raise InvalidRequest("Invalid message sequence.")
         content = item["content"]
-        if not isinstance(content, str) or not content.strip() or len(content) > 4000:
+        if not isinstance(content, str) or not content.strip() or len(content) > MAX_MESSAGE_CHARS:
             raise InvalidRequest("A message is empty or too long.")
         total += len(content)
         clean.append({"role": expected, "content": content})
@@ -107,13 +108,13 @@ class OllamaClient:
             raise InvalidRequest("This model is not installed as an eligible local model. See Setup.")
         payload = {"model": model, "messages": [{"role": "system", "content": SYSTEM}, *messages],
                    "stream": False, "think": False, "keep_alive": 0,
-                   "options": {"num_ctx": 4096, "num_predict": 384, "temperature": 0.2}}
-        result = self.request("POST", "/api/chat", payload, timeout=240)
+                   "options": {"num_ctx": 12288, "num_predict": 1200, "temperature": 0.2}}
+        result = self.request("POST", "/api/chat", payload, timeout=480)
         message = result.get("message")
         if result.get("done") is not True or not isinstance(message, dict) or message.get("role") != "assistant" or message.get("tool_calls"):
             raise RuntimeUnavailable("The model returned an incomplete or unsupported response.")
         text = message.get("content")
-        if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        if not isinstance(text, str) or not text.strip() or len(text) > 12_000:
             raise RuntimeUnavailable("The model did not return a usable text response.")
         timing = {k: result[k] for k in ("total_duration", "eval_count", "eval_duration", "load_duration") if type(result.get(k)) is int and result[k] >= 0}
         return {"text": text.strip(), "demo": False, "truncated": result.get("done_reason") == "length", "timing": timing}
@@ -162,7 +163,7 @@ class ManagedOllama:
 
     def __enter__(self):
         if not port_is_free(self.port):
-            raise RuntimeUnavailable(f"Port {self.port} is already in use. Close the other Practice Local session; no existing server will be reused.")
+            raise RuntimeUnavailable(f"Port {self.port} is already in use. Close the other Note session; no existing server will be reused.")
         self.exe = find_ollama()
         try:
             self.process = subprocess.Popen([self.exe, "serve"], env=self.env, stdin=subprocess.DEVNULL,

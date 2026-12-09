@@ -1,7 +1,7 @@
 'use strict';
 // Keep complete recent turns. Never send an unpaired assistant reply or a fabricated summary.
 // This module has no network or storage access.
-function selectRecentContext(messages, text, limits={max_messages:11,max_chars:6000}) {
+function selectRecentContext(messages, text, limits={max_messages:11,max_chars:30000}) {
   const next={role:'user',content:text};
   const result=[next];
   let total=text.length, included=0;
