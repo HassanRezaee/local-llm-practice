@@ -94,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._host_ok() or self.headers.get_all("Origin", []) != [self.server.origin] or not secrets.compare_digest(self.headers.get("X-Practice-Token", "").encode(), self.server.token.encode()):
             return self._error(403, "Request not from this workspace.")
-        if self.path not in {"/api/chat", "/api/references/extract"}:
+        if self.path not in {"/api/chat", "/api/chat/stream", "/api/memory/release", "/api/references/extract"}:
             return self._error(404, "Not found.")
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
             return self._error(415, "Expected a JSON request.")
@@ -109,7 +109,11 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8"))
             if self.path == "/api/references/extract":
                 return self._json(200, {"text": extract_pdf(data)})
-            model, messages = validate_chat(data)
+            if self.path == "/api/memory/release":
+                if data != {}:
+                    raise InvalidRequest("Expected an empty request.")
+            else:
+                model, messages = validate_chat(data)
         except ReferenceError as exc:
             return self._error(422, str(exc))
         except (ValueError, OSError, RecursionError):
@@ -119,6 +123,16 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.generation.acquire(blocking=False):
             return self._error(429, "A reply is already being generated. Try again when it finishes.")
         try:
+            if self.path == "/api/memory/release":
+                release = getattr(self.server.runtime, "free_memory", None)
+                if release is None:
+                    return self._error(409, "No live local model is available.")
+                return self._json(200, {"unloaded": release()})
+            if self.path == "/api/chat/stream":
+                stream = getattr(self.server.runtime, "chat_stream", None)
+                if stream is None:
+                    return self._error(409, "Streaming requires a live local runtime.")
+                return self._stream_chat(stream, model, messages)
             result = self.server.runtime.chat(model, messages)
             return self._json(200, result)
         except InvalidRequest as exc:
@@ -129,6 +143,41 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(500, "The local request failed. No cloud service was used by this application.")
         finally:
             self.server.generation.release()
+
+    def _stream_chat(self, stream, model, messages):
+        # HTTP/1.0 close-delimited stream. Same local origin and token checks as JSON chat.
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
+        def emit(event):
+            self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.wfile.flush()
+
+        try:
+            result = stream(model, messages, lambda delta: emit({"type": "delta", "text": delta}),
+                            on_plan=lambda plan: emit({"type": "plan", "inference": plan}))
+            emit({"type": "done", "result": result})
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        except (InvalidRequest, RuntimeUnavailable) as exc:
+            try:
+                emit({"type": "error", "error": str(exc)})
+            except OSError:
+                pass
+        except Exception:
+            try:
+                emit({"type": "error", "error": "Local generation failed. Retry your message."})
+            except OSError:
+                pass
 
     def do_OPTIONS(self):
         self._error(403, "Cross-origin access is not supported.")

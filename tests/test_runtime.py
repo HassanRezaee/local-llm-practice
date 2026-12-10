@@ -86,7 +86,7 @@ def fixture_server():
     FakeOllama.requests=[];FakeOllama.redirect=False;FakeOllama.tags={"models":[TAG]}
     with HTTPServer(("127.0.0.1",0),FakeOllama) as server:
         th=threading.Thread(target=server.serve_forever,daemon=True);th.start()
-        try: yield OllamaClient(server.server_port)
+        try: yield OllamaClient(server.server_port, 'legacy')
         finally:server.shutdown();th.join()
 
 

@@ -11,6 +11,7 @@ from practice_local.catalog import DEFAULT_MODEL, MODELS
 from practice_local.runtime import DemoRuntime, SetupRuntime, ManagedOllama, RuntimeUnavailable, InvalidRequest, find_ollama
 from practice_local.device import device_info, model_directory
 from practice_local.server import LocalServer
+from practice_local.performance import PROFILES
 
 
 def serve(runtime, port, open_browser, model=DEFAULT_MODEL):
@@ -27,8 +28,13 @@ def serve(runtime, port, open_browser, model=DEFAULT_MODEL):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("serve", "pull", "verify", "setup", "doctor"), default="serve", nargs="?")
+    parser.add_argument("action", choices=("serve", "pull", "verify", "setup", "doctor", "bench"), default="serve", nargs="?")
     parser.add_argument("--model", choices=MODELS, default=DEFAULT_MODEL)
+    parser.add_argument("--profile", choices=PROFILES, default="balanced", help="Local inference profile")
+    parser.add_argument("--profiles", default="legacy,adaptive-f16,adaptive-q8,balanced", help="Comma-separated NoteBench profiles")
+    parser.add_argument("--suite", choices=("smoke", "full"), default="smoke")
+    parser.add_argument("--repeats", type=int, default=1, help="NoteBench repeated case sequences")
+    parser.add_argument("--output", default="bench-results", help="NoteBench output directory")
     parser.add_argument("--demo", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--port", type=int, default=8766, help="Local web UI port")
     parser.add_argument("--no-browser", action="store_true")
@@ -53,6 +59,9 @@ def main():
             print("Installed memory: " + (f"{info['memory_bytes']/2**30:.1f} GiB" if info['memory_bytes'] is not None else "unknown"))
             print(f"{args.model}: approx. {MODELS[args.model]['size']} download; aim for {MODELS[args.model]['free_gb']} GB free before downloading.")
             return 0
+        if args.action == "bench":
+            from practice_local.notebench import run_benchmark
+            return run_benchmark(args.model, args.profiles, args.suite, args.repeats, args.output)
         if args.action == "setup":
             serve(SetupRuntime(), args.port, not args.no_browser, args.model)
             return 0
@@ -60,7 +69,7 @@ def main():
             serve(DemoRuntime(), args.port, not args.no_browser, args.model)
             return 0
         print("Starting a separate Ollama process and checking its cloud-disabled startup marker…", flush=True)
-        with ManagedOllama() as runtime:
+        with ManagedOllama(profile=args.profile) as runtime:
             if args.action == "pull":
                 print(f"Checking local weights for {args.model}; a new download requires internet.", flush=True)
                 downloaded = runtime.pull(args.model)
