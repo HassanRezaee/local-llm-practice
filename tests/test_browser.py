@@ -169,8 +169,10 @@ class BrowserTests(unittest.TestCase):
         self.assertIsNone(page.evaluate("localStorage.getItem('note.references.v1')"))
         page.locator("#back-chat").click()
         page.locator(".history-row:has(.current) .history-options").click()
+        page.locator("#export-chat").click()
+        self.assertTrue(page.locator("#export-formats").is_visible())
         with page.expect_download() as download_event:
-            page.locator("#export-chat").click()
+            page.locator("#save-txt").click()
         text_download = download_event.value
         self.assertTrue(text_download.suggested_filename.endswith(".txt"))
         self.assertIn("Synthetic conversation", Path(text_download.path()).read_text(encoding="utf-8"))
@@ -185,7 +187,7 @@ class BrowserTests(unittest.TestCase):
         self.assertIn("Synthetic conversation", page.evaluate("window.__noteFolderExport.content"))
 
         page.once("dialog", lambda dialog: dialog.accept())
-        page.get_by_role("button", name="Delete conversation").click()
+        page.locator("#delete-chat").click()
         self.assertEqual(page.locator("#history-list .history-item").count(), 1)
         self.assertNotIn("Synthetic conversation", page.locator("#history-list").inner_text())
         self.assertEqual(page.locator(".msg").count(), 0)
@@ -199,6 +201,71 @@ class BrowserTests(unittest.TestCase):
         for width in (375, 768, 1440):
             page.set_viewport_size({"width": width, "height": 844})
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+        self.assert_local_requests_only()
+
+    def test_anchored_conversation_dropdown_and_reply_alignment(self):
+        page = self.page
+        for prompt in ("Synthetic first chat", "Synthetic second chat"):
+            page.locator("#prompt").fill(prompt)
+            page.locator("#send").click()
+            page.locator(".msg.assistant").wait_for()
+            if prompt == "Synthetic first chat":
+                page.locator("#new-chat").click()
+
+        for width in (1440, 768, 375):
+            page.set_viewport_size({"width": width, "height": 844})
+            menu = page.locator("#conversation-menu")
+            anchor = page.locator(".current-row .history-options" if width > 620 else "#mobile-chat-actions")
+            anchor.click()
+            self.assertTrue(menu.is_visible())
+            self.assertEqual(menu.evaluate("el => el.tagName"), "DIV")
+            self.assertEqual(anchor.get_attribute("aria-expanded"), "true")
+            self.assertFalse(page.locator("#export-formats").is_visible())
+            self.assertEqual(menu.locator(":scope > button").all_inner_texts(), ["Rename", "Export", "Delete"])
+            self.assertEqual(page.locator("dialog[open]").count(), 0)
+            bounds = menu.bounding_box()
+            trigger = anchor.bounding_box()
+            self.assertGreaterEqual(bounds["x"], 0)
+            self.assertLessEqual(bounds["x"] + bounds["width"], width)
+            self.assertTrue(abs(bounds["y"] - trigger["y"] - trigger["height"]) <= 7 or
+                            abs(bounds["y"] + bounds["height"] - trigger["y"]) <= 7)
+            page.locator("#export-chat").click()
+            self.assertTrue(page.locator("#export-formats").is_visible())
+            self.assertEqual(page.locator("#export-formats button").all_inner_texts(),
+                             ["Text (.txt)", "JSON (.json)", "Choose folder"])
+            page.keyboard.press("Escape")
+            self.assertFalse(menu.is_visible())
+            self.assertEqual(anchor.get_attribute("aria-expanded"), "false")
+            self.assertTrue(anchor.evaluate("el => el === document.activeElement"))
+            anchor.click()
+            page.locator("#prompt").click()
+            self.assertFalse(menu.is_visible())
+            metrics = page.locator(".msg.assistant").evaluate("""el => {
+              const avatar=el.querySelector('.assistant-avatar').getBoundingClientRect();
+              const first=el.querySelector('.msg-body').firstElementChild;
+              const line=first.getBoundingClientRect();
+              return {delta:Math.abs(avatar.top+avatar.height/2-line.top-parseFloat(getComputedStyle(first).lineHeight)/2),
+                      gap:line.left-avatar.right};
+            }""")
+            self.assertLessEqual(metrics["delta"], 1)
+            self.assertGreaterEqual(metrics["gap"], 4)
+            self.assertLessEqual(metrics["gap"], 7)
+
+        page.set_viewport_size({"width": 1440, "height": 844})
+        inactive = page.locator(".history-row:not(.current-row) .history-options")
+        inactive.hover()
+        inactive.click()
+        self.assertIn("Synthetic second chat", page.locator(".current-row").inner_text())
+        with page.expect_download() as download_event:
+            page.locator("#export-chat").click()
+            page.locator("#save-txt").click()
+        self.assertIn("Synthetic first chat", Path(download_event.value.path()).read_text(encoding="utf-8"))
+        page.keyboard.press("Escape")
+        self.assertNotEqual(page.locator(".current-row").evaluate("el => getComputedStyle(el).backgroundColor"), "rgba(0, 0, 0, 0)")
+        for theme in ("light", "dark"):
+            self.assertEqual(page.locator("html").get_attribute("data-theme"), theme)
+            self.assertEqual(page.locator("#theme").evaluate("el => getComputedStyle(el).borderTopWidth"), "0px")
+            page.locator("#theme").click()
         self.assert_local_requests_only()
 
     def test_formatted_reply_and_untrusted_markup(self):
