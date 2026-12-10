@@ -19,3 +19,21 @@ const {completeMessages,snapshotThreads,validReference,referenceChunks,retrieveR
 test('local snapshots omit an unfinished user turn',()=>{assert.deepEqual(completeMessages([...pair(1),{role:'user',content:'unfinished'}]),pair(1));assert.equal(snapshotThreads([{id:'test',title:'draft',model:'m',updated:'now',messages:[{role:'user',content:'pending'}]}]).length,0);});
 test('local reference retrieval is grounded and bounded',()=>{const doc={id:'one',title:'Public example',source:'fictional rule',text:'[Page 2]\nConsentement confidentialité dossier.\n\n[Page 3]\nVacation schedule.'};assert.ok(validReference(doc));assert.equal(referenceChunks(doc).length,2);const r=retrieveReferences([doc],'confidentialité dossier');assert.equal(r.count,1);assert.match(r.text,/page 2/);assert.doesNotMatch(r.text,/Vacation schedule/);assert.equal(retrieveReferences([doc],'astronomy').count,0);assert.match(referenceRequest([doc],'astronomy').text,/No relevant reference/);assert.equal(exportName({id:'abc'}),'note-abc.txt');});
 test('new context supports long inputs and complete recent pairs',()=>{const c=selectRecentContext(pair(1),'x'.repeat(12000));assert.equal(c.included,1);assert.equal(c.messages[2].content.length,12000);});
+
+const {decodeThreads,mergeThreads,loadThreads}=require('../practice_local/static/workspace.js');
+test('new profiles default to remembering but require a storage choice',()=>{
+  const prior=global.localStorage;
+  try {
+    global.localStorage={getItem:()=>null};
+    const s=loadThreads();assert.equal(s.remember,true);assert.equal(s.configured,false);
+    global.localStorage={getItem:key=>key==='note.storage.preference.v1'?JSON.stringify('session'):null};
+    const off=loadThreads();assert.equal(off.remember,false);assert.equal(off.configured,true);
+  } finally {if(prior===undefined)delete global.localStorage;else global.localStorage=prior;}
+});
+test('folder import keeps the newer version of a conversation and retains distinct chats',()=>{
+  const make=(id,updated)=>({id,title:'Synthetic',model:'m',updated,messages:pair(1)});
+  const old=make('abc','2026-01-01'),newer=make('abc','2026-01-02'),other=make('def','2026-01-03');
+  assert.deepEqual(mergeThreads([old],[newer,other]),[newer,other]);
+  assert.equal(decodeThreads({threads:[newer],active:'abc',savedAt:'2026-01-02'}).savedAt,'2026-01-02');
+  assert.equal(decodeThreads({threads:'bad'}),null);
+});
