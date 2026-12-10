@@ -181,6 +181,37 @@ def summarize(records):
                     "metrics": metrics})
     return out
 
+def matched_comparisons(records, baseline="legacy"):
+    """Pair by case, repeat and turn; no imputation for failed/missing runs."""
+    base = {(r["case_id"], r["repeat"], r["turn"]): r for r in records
+            if r["profile"] == baseline and r["status"] == "ok"}
+    groups = {}
+    for row in records:
+        if row["profile"] == baseline or row["status"] != "ok":
+            continue
+        key = (row["case_id"], row["repeat"], row["turn"])
+        other = base.get(key)
+        if other is not None:
+            groups.setdefault((row["profile"], row["turn"]), []).append((other, row))
+    result = []
+    for (profile, turn), pairs in sorted(groups.items()):
+        measures = {}
+        for metric in ("first_token_ms", "wall_duration_ms", "tokens_per_second",
+                       "peak_runtime_model_bytes", "peak_process_tree_rss_bytes", "swap_growth_bytes"):
+            deltas, ratios = [], []
+            for a, b in pairs:
+                x, y = a.get(metric), b.get(metric)
+                if type(x) not in (int, float) or type(y) not in (int, float):
+                    continue
+                deltas.append(y - x)
+                if x > 0:
+                    ratios.append(100 * (y / x - 1))
+            measures[metric] = {"matched_n": len(deltas), "median_delta": percentile(deltas, .5),
+                                "median_percent_change": percentile(ratios, .5)}
+        result.append({"baseline": baseline, "profile": profile, "turn": turn,
+                       "matched_requests": len(pairs), "metrics": measures})
+    return result
+
 def candidate_id(run_id, row):
     return hashlib.sha256(f"{run_id}|{row['profile']}|{row['case_id']}|{row['repeat']}|{row['turn']}".encode()).hexdigest()[:16]
 
@@ -204,7 +235,7 @@ def write_json(path, value):
 
 def write_reports(directory, run_id, manifest, records):
     report = summarize(records)
-    write_json(directory / "summary.json", {"run": manifest, "groups": report})
+    write_json(directory / "summary.json", {"run": manifest, "groups": report, "matched_vs_legacy": matched_comparisons(records)})
     fields = ["profile", "case_id", "task", "language", "repeat", "turn", "status", "error",
               *MEASUREMENT_KEYS, "context_tokens", "reported_context_tokens", "estimated_prompt_tokens",
               "requested_cache_precision", "max_output_tokens", "keep_alive_seconds", "omitted_turns",
@@ -241,6 +272,7 @@ def write_reports(directory, run_id, manifest, records):
         metric = lambda k: g["metrics"][k]["p50"]
         lines.append(f"| {g['profile']} | {g['turn']} | {g['successful']} / {g['attempted']} | {fmt(metric('first_token_ms'))} | {fmt(metric('wall_duration_ms'))} | {fmt(metric('tokens_per_second'))} | {fmt(metric('peak_process_tree_rss_bytes'),GIB)} |")
     lines += ["", "Turn 1 begins after a confirmed model unload; turn 2 uses the preceding generated reply and may be warm. Compare actual residency and context in measurements.csv. Legacy uses a streaming measurement transport for intrinsic first-token timing; the old Note UI displayed the response only after total wall time.",
+              "", "See summary.json for matched per-request changes versus legacy, excluding only unmatched or failed requests and preserving the failure counts above.",
               "", "RSS is a sampled process-tree proxy, not total GPU/unified memory. System swap is system-wide. Requested cache type is not proof that a backend applied it. Probe matches are lexical diagnostics, not factual or regulatory validation.",
               "", "For blinded clinician review, give the reviewer only blind-review.csv. Score each 0–2 dimension (0 failed, 1 partial, 2 met). Critical error = 1 for a clinically material change of meaning, invented fact, unsupported regulatory claim or dangerous omission; otherwise 0. Do not combine this with fluency. Keep review-key.json separate until ratings are finalized."]
     (directory / "REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -309,9 +341,9 @@ def run_benchmark(model, profiles=DEFAULT_PROFILES, suite="smoke", repeats=1,
                             order = cases[:]
                             random.Random(seed + repeat).shuffle(order)
                             for case in order:
-                                if memory_snapshot()["pressure"] is True:
-                                    raise RuntimeUnavailable("Elevated memory pressure before the next case.")
                                 runtime.free_memory()
+                                if memory_snapshot()["pressure"] is True:
+                                    raise RuntimeUnavailable("Elevated memory pressure after unloading the previous model.")
                                 messages = [{"role": "user", "content": case.prompt}]
                                 for turn in (1, 2) if case.followup else (1,):
                                     row = {"profile": name, "case_id": case.id, "task": case.task, "language": case.language,

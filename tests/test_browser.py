@@ -206,6 +206,62 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.runtime.models_used, ["qwen3:1.7b", "qwen3:1.7b"])
         self.assert_local_requests_only()
 
+    def test_streaming_preview_completion_failure_and_release(self):
+        gate=threading.Event()
+        class Streaming(BrowserFixtureRuntime):
+            fail=False
+            released=False
+            def status(self):
+                return {**super().status(), "streaming":True, "performance":{
+                    "profile":"balanced","requested_cache_precision":"q8_0",
+                    "keep_alive_seconds":120,"free_memory_available":True}}
+            def chat_stream(self, model, messages, on_delta, on_plan=None):
+                on_plan({"context_tokens":4096,"omitted_turns":0})
+                on_delta("Fictional ")
+                if not gate.wait(8):
+                    raise RuntimeUnavailable("Fixture timeout")
+                if self.fail:
+                    raise RuntimeUnavailable("Synthetic streamed failure")
+                on_delta("draft.")
+                return {"text":"Fictional draft.","demo":True,"truncated":False,
+                        "timing":{"first_token_ms":100,"wall_duration_ms":200,"tokens_per_second":25},
+                        "inference":{"context_tokens":4096,"omitted_turns":0}}
+            def free_memory(self):
+                self.released=True
+                return [DEFAULT_MODEL]
+        runtime=Streaming()
+        self.server.runtime=runtime
+        page=self.page
+        page.reload()
+        page.get_by_text("Interface test only. Replies are scripted; no AI model is running.").wait_for()
+        page.locator("#prompt").fill("Synthetic first prompt")
+        page.locator("#send").click()
+        try:
+            page.locator(".streaming-draft .msg-body").wait_for()
+            self.assertIn("Fictional",page.locator(".streaming-draft .msg-body").inner_text())
+            self.assertTrue(page.locator("#send").is_disabled())
+            self.assertEqual(page.locator(".msg.assistant:not(.streaming-draft)").count(),0)
+        finally:
+            gate.set()
+        page.locator(".msg.assistant:not(.streaming-draft)").wait_for()
+        self.assertIn("25.0 tokens/s",page.locator("#inference-status").inner_text())
+        runtime.fail=True
+        gate.clear()
+        page.locator("#prompt").fill("Synthetic failed prompt")
+        page.locator("#send").click()
+        try:
+            page.locator(".streaming-draft").wait_for()
+        finally:
+            gate.set()
+        page.get_by_text("Synthetic streamed failure",exact=True).wait_for()
+        self.assertEqual(page.locator("#prompt").input_value(),"Synthetic failed prompt")
+        self.assertEqual(page.locator(".msg.assistant").count(),1)
+        page.get_by_role("button",name="Settings",exact=True).click()
+        page.get_by_role("button",name="Free model memory",exact=True).click()
+        page.get_by_text("Model unloaded. Your next reply will reload it.",exact=True).wait_for()
+        self.assertTrue(runtime.released)
+        self.assert_local_requests_only()
+
 
 class BrowserFixtureRuntime(DemoRuntime):
     def __init__(self):

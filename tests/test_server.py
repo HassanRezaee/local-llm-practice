@@ -78,3 +78,42 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(code, 422)
         self.assertIn("error",json.loads(raw))
         self.assertEqual(self.request("POST","/api/references/extract","{}",{"Origin":"https://example.com","Content-Type":"application/json"})[0],403)
+
+    def test_streaming_route_and_release_are_same_origin(self):
+        class Streaming(DemoRuntime):
+            def chat_stream(self, model, messages, on_delta, on_plan=None):
+                on_plan({"context_tokens":4096,"omitted_turns":0})
+                on_delta("Bonjour ")
+                on_delta("à tous.")
+                return {"text":"Bonjour à tous.","demo":True,"truncated":False,
+                        "timing":{"first_token_ms":10},"inference":{"context_tokens":4096}}
+            def free_memory(self):
+                return ["qwen3:4b"]
+        self.server.runtime=Streaming()
+        status, headers, raw = self.request("POST","/api/chat/stream",json.dumps(self.payload),self.headers)
+        self.assertEqual(status,200)
+        self.assertIn("application/x-ndjson",headers["Content-Type"])
+        self.assertEqual(headers["Cache-Control"],"no-store")
+        events=[json.loads(line) for line in raw.splitlines()]
+        self.assertEqual([e["type"] for e in events],["plan","delta","delta","done"])
+        self.assertEqual(events[-1]["result"]["text"],"Bonjour à tous.")
+        for path,body in [("/api/chat/stream",json.dumps(self.payload)),("/api/memory/release","{}")]:
+            self.assertEqual(self.request("POST",path,body,{**self.headers,"Origin":"https://example.invalid"})[0],403)
+            self.assertEqual(self.request("POST",path,body,{**self.headers,"X-Practice-Token":"wrong"})[0],403)
+            with self.server.generation:
+                self.assertEqual(self.request("POST",path,body,self.headers)[0],429)
+        self.assertEqual(self.request("POST","/api/memory/release",'{"model":"remote"}',self.headers)[0],400)
+        status,_,raw=self.request("POST","/api/memory/release","{}",self.headers)
+        self.assertEqual(status,200)
+        self.assertEqual(json.loads(raw)["unloaded"],["qwen3:4b"])
+
+    def test_partial_stream_has_error_not_completion(self):
+        class Broken(DemoRuntime):
+            def chat_stream(self, model, messages, on_delta, on_plan=None):
+                on_delta("Partial fictional reply")
+                raise RuntimeUnavailable("Synthetic interruption")
+        self.server.runtime=Broken()
+        status,_,raw=self.request("POST","/api/chat/stream",json.dumps(self.payload),self.headers)
+        self.assertEqual(status,200)
+        self.assertEqual([json.loads(line)["type"] for line in raw.splitlines()],["delta","error"])
+        self.assertFalse(self.server.generation.locked())

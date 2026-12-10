@@ -112,3 +112,9 @@ For publication-grade claims use more independent cases, randomized repeated
 runs, real hardware strata, and blinded human ratings with paired intervals.
 
 The code is an initial benchmark implementation, not a measured result.
+
+After the reviewer completes the CSV, generate paired case-cluster bootstrap estimates locally:
+
+    python3 -m practice_local.bench_review bench-results/notebench-<run-id>
+
+The report keeps critical errors separate from writing scores. Unrated candidates are not imputed. With only three smoke cases, intervals are exploratory and should not be used for safety or publication claims.

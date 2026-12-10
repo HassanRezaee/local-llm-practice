@@ -1,3 +1,5 @@
+> **Inference / NoteBench update:** The following v0.2.0 evidence predates the optimized inference branch. It must not be interpreted as validation of the new streaming, cache or benchmark features. Run the new regression tests and actual synthetic benchmark on the target Mac before merging.
+
 # Verification and acceptance · v0.2.0
 
 ## macOS acceptance record · 9 December 2026
