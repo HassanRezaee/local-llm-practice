@@ -1,14 +1,26 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const stored=loadThreads(),refStored=loadReferences();
-const state={status:null,threads:stored.threads,active:stored.active,messages:stored.threads.find(t=>t.id===stored.active)?.messages||[],remember:stored.remember,storageConfigured:stored.configured,storageMode:stored.mode,folder:null,folderCandidate:null,folderQueue:Promise.resolve(),folderEpoch:0,menuTarget:null,renameTarget:null,refs:refStored.docs,rememberRefs:refStored.remember,busy:false,importing:false,selectedSetup:'qwen3:1.7b',os:'mac',osChosen:false,view:'chat',theme:'light',lastStatus:0,retry:null};
+const state={status:null,threads:stored.threads,active:stored.active,messages:stored.threads.find(t=>t.id===stored.active)?.messages||[],remember:stored.remember,storageConfigured:stored.configured,storageMode:stored.mode,folder:null,folderCandidate:null,folderQueue:Promise.resolve(),folderEpoch:0,folderSavedAt:null,savedAt:stored.savedAt,choosingFolder:false,menuTarget:null,renameTarget:null,refs:refStored.docs,rememberRefs:refStored.remember,busy:false,importing:false,selectedSetup:'qwen3:1.7b',os:'mac',osChosen:false,view:'chat',theme:'light',lastStatus:0,retry:null};
 const titles={chat:'Chat',prompts:'Prompt ideas',setup:'Set up a model',safety:'Privacy & limits',settings:'Settings',references:'References'};
 function element(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function activeThread(){return state.threads.find(t=>t.id===state.active);}
 function show(view){if(!titles[view])return;state.view=view;for(const n of Object.keys(titles))$(n+'-view').hidden=n!==view;document.querySelector('.topbar').hidden=view==='chat';$('page-title').textContent=titles[view];$('back-chat').textContent=view==='settings'?'Back to chat':'Back to settings';document.querySelectorAll('.nav').forEach(e=>{const yes=e.dataset.view===view;e.classList.toggle('active',yes);if(yes)e.setAttribute('aria-current','page');else e.removeAttribute('aria-current');});syncActions();}
 function statusText(text,error=false){$('chat-status').textContent=text;$('chat-status').classList.toggle('error',error);}
 function localStatus(text,error=false){$('storage-status').textContent=text;$('storage-status').classList.toggle('error',error);}
-function historySnapshot(){return {threads:snapshotThreads(state.threads),active:state.active};}
+function historySnapshot(){return {threads:snapshotThreads(state.threads),active:state.active,savedAt:state.savedAt};}
+async function readFolderSnapshot(dir){
+ let file;try{file=await (await dir.getFileHandle(NOTE_FOLDER_FILE)).getFile();}catch(e){if(e.name==='NotFoundError')return null;throw e;}
+ if(file.size>30000000)throw Error('Existing Note history is too large. The file was not changed.');
+ const data=JSON.parse(await file.text()),loaded=decodeThreads(data);
+ if(data.version!==1||!loaded||loaded.threads.length!==data.threads.length)throw Error('Existing Note history is invalid. The file was not changed.');
+ return loaded;
+}
+function adoptFolderSnapshot(loaded){
+ state.threads=loaded.threads;state.active=loaded.active;state.messages=activeThread()?.messages||[];state.savedAt=loaded.savedAt;
+ try{localStorage.setItem(NOTE_STORAGE,JSON.stringify(historySnapshot()));}catch{localStatus('Could not update the browser copy of folder history.',true);}
+ renderHistory();renderMessages(true);updateSend();
+}
 function folderStatus(text,error=false){$('folder-status').textContent=text;$('folder-status').classList.toggle('error',error);}
 function queueFolderSave(data){
  const dir=state.folder,epoch=state.folderEpoch;if(!dir||state.storageMode!=='folder'||!state.remember)return;
@@ -17,15 +29,17 @@ function queueFolderSave(data){
   if(state.folder!==dir||state.folderEpoch!==epoch)return;
   try{
    if(await dir.queryPermission({mode:'readwrite'})!=='granted')throw Error('Folder permission needs to be reconnected.');
+   const existing=await readFolderSnapshot(dir);if((existing?.savedAt??null)!==state.folderSavedAt)throw Error('The folder changed outside this tab. Reconnect before saving to avoid overwriting other history.');
    const file=await dir.getFileHandle(NOTE_FOLDER_FILE,{create:true});
    if(state.folder!==dir||state.folderEpoch!==epoch)return;
-   const writer=await file.createWritable();try{await writer.write(body);if(state.folder!==dir||state.folderEpoch!==epoch){await writer.abort();return;}await writer.close();}catch(e){try{await writer.abort();}catch{}throw e;}
+   const writer=await file.createWritable();try{await writer.write(body);if(state.folder!==dir||state.folderEpoch!==epoch){await writer.abort();return;}await writer.close();if(state.folder===dir&&state.folderEpoch===epoch)state.folderSavedAt=data.savedAt;}catch(e){try{await writer.abort();}catch{}throw e;}
    if(state.folder===dir&&state.folderEpoch===epoch)folderStatus('Saved to '+dir.name+'/'+NOTE_FOLDER_FILE+'. This file is not encrypted by Note.');
   }catch(e){if(state.folder===dir&&state.folderEpoch===epoch)folderStatus('Folder save failed. The folder may contain an older copy. Reconnect it in Settings. '+(e.message||''),true);}
  });
 }
 function persistChats(){
  if(!state.storageConfigured)return false;
+ state.savedAt=new Date(Math.max(Date.now(),Date.parse(state.savedAt||'')+1||0)).toISOString();
  const data=historySnapshot();
  if(state.remember&&state.storageMode==='folder')queueFolderSave(data);
  try{
@@ -43,31 +57,29 @@ function setStorage(mode){
 function finishStorage(mode){setStorage(mode);if($('storage-dialog').open)$('storage-dialog').close();}
 async function chooseHistoryFolder(first=false){
  const feedback=first?$('initial-storage-status'):$('folder-status');
- if(state.busy){feedback.textContent='Wait for the current reply before changing storage.';return;}
+ if(state.busy||state.choosingFolder){feedback.textContent='Wait for the current action before changing storage.';return;}
  if(!window.showDirectoryPicker&&!state.folderCandidate){feedback.textContent='Folder selection is not supported in this browser. Choose Browser only or use a supported Chromium browser.';return;}
+ state.choosingFolder=true;for(const id of ['initial-folder','initial-browser','initial-session','choose-folder','disconnect-folder','remember-chats'])$(id).disabled=true;
  try{
   let dir=state.folderCandidate,existing=!!dir;
   if(dir&&await dir.requestPermission({mode:'readwrite'})!=='granted')throw Error('Folder permission was not granted. Disconnect the old folder to choose a different one.');
   if(!dir){dir=await window.showDirectoryPicker({mode:'readwrite'});existing=false;}
-  // Reconnecting a known folder retains the current browser history as authoritative.
-  // New folders with an existing Note snapshot require explicit import confirmation.
-  if(!existing){
-   let file=null;try{file=await (await dir.getFileHandle(NOTE_FOLDER_FILE)).getFile();}catch(e){if(e.name!=='NotFoundError')throw e;}
-   if(file){
-    if(file.size>30000000)throw Error('Existing Note history is too large to import safely. Choose a different folder.');
-    const data=JSON.parse(await file.text()),loaded=decodeThreads(data);
-    if(data.version!==1||!loaded||loaded.threads.length!==data.threads.length)throw Error('Existing history is invalid. It has not been overwritten. Choose a different folder.');
-    if(!window.confirm('This folder already has Note history. Merge it with your browser conversations? No file will be changed if you cancel.'))return;
-    if(state.busy||$('prompt').value.trim())throw Error('Finish or clear the current draft before importing history.');
-    state.threads=mergeThreads(state.threads,loaded.threads);
-    if(!state.active)state.active=loaded.active;
-    state.messages=activeThread()?.messages||[];renderHistory();renderMessages(true);updateSend();
-   }
+  const loaded=await readFolderSnapshot(dir);
+  if(state.busy||$('prompt').value.trim())throw Error('Finish or clear the current draft before connecting a folder.');
+  if(loaded&&!existing){
+   if(!window.confirm('This folder already has Note history. Merge it with your browser conversations? No file will be changed if you cancel.'))return;
+   state.threads=mergeThreads(state.threads,loaded.threads);
+   if(!state.active)state.active=loaded.active;
+   state.messages=activeThread()?.messages||[];renderHistory();renderMessages(true);updateSend();
+  }else if(loaded&&loaded.savedAt>state.savedAt){
+   if(!window.confirm('The folder has a newer history snapshot. Restore it instead of your older browser copy? Cancel to leave both copies unchanged.'))return;
+   adoptFolderSnapshot(loaded);
   }
+  state.folderSavedAt=loaded?.savedAt??null;
   await folderHandle('set',dir);
   state.folderEpoch++;state.folder=dir;state.folderCandidate=dir;finishStorage('folder');
   folderStatus('Connected: '+dir.name+'. Saving local history…');
- }catch(e){feedback.textContent=e.name==='AbortError'?'Folder selection cancelled. Choose a folder or another storage option.':(e.message||'Could not connect this folder.');}
+ }catch(e){feedback.textContent=e.name==='AbortError'?'Folder selection cancelled. Choose a folder or another storage option.':(e.message||'Could not connect this folder.');}finally{state.choosingFolder=false;$('initial-session').disabled=false;$('initial-folder').disabled=$('initial-browser').disabled=!$('initial-remember').checked;syncActions();}
 }
 async function restoreFolder(){
  if(state.storageMode!=='folder')return;
@@ -76,14 +88,17 @@ async function restoreFolder(){
   if(!dir){folderStatus('Saved folder permission unavailable. Choose or reconnect the folder.',true);return;}
   state.folderCandidate=dir;
   if(await dir.queryPermission({mode:'readwrite'})!=='granted'){folderStatus('Reconnect '+dir.name+' to resume automatic folder saving. Browser history remains available.',true);return;}
-  state.folder=dir;folderStatus('Connected: '+dir.name+'.');
+  const loaded=await readFolderSnapshot(dir);
+  if(state.storageMode!=='folder'||state.choosingFolder)return;
+  if(loaded&&loaded.savedAt>state.savedAt){folderStatus('The folder has a newer copy. Choose or reconnect folder to review and restore it before saving there.',true);return;}
+  state.folderSavedAt=loaded?.savedAt??null;state.folder=dir;folderStatus('Connected: '+dir.name+'.');
   // Do not overwrite a folder on startup; only a subsequent explicit edit queues a save.
  }catch{folderStatus('Could not restore the folder permission. Reconnect it in Settings.',true);}
 }
 function showStorageSetup(){if(!state.storageConfigured&&!$('storage-dialog').open)$('storage-dialog').showModal();}
 function persistReferences(){try{if(state.rememberRefs)localStorage.setItem(NOTE_REFERENCES,JSON.stringify({docs:state.refs}));else localStorage.removeItem(NOTE_REFERENCES);return true;}catch{$('reference-status').textContent='Local reference storage failed. Documents are available only in this session unless a prior saved copy remains.';return false;}}
 function menuThread(){return state.threads.find(t=>t.id===state.menuTarget);}
-function syncActions(){const t=menuThread(),can=!!t&&!state.busy;for(const id of ['rename-chat','delete-chat','export-chat','save-json','save-folder'])$(id).disabled=!can||(['export-chat','save-json','save-folder'].includes(id)&&!completeMessages(t?.messages).length);$('clear-chats').disabled=state.busy||!state.threads.length;$('remember-chats').disabled=state.busy;$('remember-references').disabled=state.busy;$('mobile-history').disabled=state.busy;$('mobile-chat-actions').disabled=state.busy||!activeThread();$('choose-folder').disabled=state.busy;$('disconnect-folder').disabled=state.busy||state.storageMode!=='folder';}
+function syncActions(){const t=menuThread(),can=!!t&&!state.busy;for(const id of ['rename-chat','delete-chat','export-chat','save-json','save-folder'])$(id).disabled=!can||(['export-chat','save-json','save-folder'].includes(id)&&!completeMessages(t?.messages).length);$('clear-chats').disabled=state.busy||!state.threads.length;$('remember-chats').disabled=state.busy||state.choosingFolder;$('remember-references').disabled=state.busy;$('mobile-history').disabled=state.busy;$('mobile-chat-actions').disabled=state.busy||!activeThread();$('choose-folder').disabled=state.busy||state.choosingFolder;$('disconnect-folder').disabled=state.busy||state.choosingFolder||state.storageMode!=='folder';}
 function openConversationMenu(id){if(state.busy||!state.threads.some(t=>t.id===id))return;state.menuTarget=id;$('conversation-menu-title').textContent='Conversation options';$('export-status').textContent='';syncActions();$('conversation-menu').showModal();}
 function renderHistory(){const list=$('history-list'),mobile=$('mobile-history');list.replaceChildren();mobile.replaceChildren(element('option','','New chat'));mobile.firstChild.value='';const sorted=[...state.threads].sort((a,b)=>b.updated.localeCompare(a.updated));if(!sorted.length)list.append(element('p','history-empty','No conversations yet'));
  for(const t of sorted){const row=element('div','history-row'),b=element('button','history-item'+(t.id===state.active?' current':'')),more=element('button','icon-button history-options','•••');b.type=more.type='button';b.disabled=more.disabled=state.busy;b.title=t.title;b.append(element('strong','',t.title),element('small','',new Date(t.updated).toLocaleDateString()));if(t.id===state.active)b.setAttribute('aria-current','true');b.addEventListener('click',()=>openChat(t.id));more.setAttribute('aria-label','Options for '+t.title);more.title='Conversation options';more.addEventListener('click',()=>openConversationMenu(t.id));row.append(b,more);list.append(row);const opt=element('option','',t.title);opt.value=t.id;mobile.append(opt);}mobile.value=state.active||'';syncActions();}
@@ -172,7 +187,7 @@ $('clear-chats').addEventListener('click',()=>{if(state.busy||!window.confirm('D
 $('remember-chats').checked=state.remember;$('remember-chats').addEventListener('change',()=>{if($('remember-chats').checked)setStorage(state.storageMode==='folder'?'folder':'browser');else{if(!window.confirm('Stop saving chats and remove browser history? Existing local folder files and exports will remain on disk.')){$('remember-chats').checked=true;return;}setStorage('session');}});
 $('remember-references').checked=state.rememberRefs;$('remember-references').addEventListener('change',()=>{state.rememberRefs=$('remember-references').checked;persistReferences();});
 $('export-chat').addEventListener('click',()=>exportChat());$('save-json').addEventListener('click',()=>exportChat('json'));$('save-folder').addEventListener('click',exportFolder);
-$('initial-remember').addEventListener('change',()=>{const enabled=$('initial-remember').checked;$('initial-folder').disabled=$('initial-browser').disabled=!enabled;});
+$('initial-remember').addEventListener('change',()=>{const enabled=$('initial-remember').checked;$('initial-folder').disabled=$('initial-browser').disabled=!enabled||state.choosingFolder;});
 $('initial-folder').addEventListener('click',()=>chooseHistoryFolder(true));
 $('initial-browser').addEventListener('click',()=>finishStorage('browser'));
 $('initial-session').addEventListener('click',()=>finishStorage('session'));
