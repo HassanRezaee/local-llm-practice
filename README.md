@@ -232,7 +232,7 @@ Check whether the model follows the instructions and uses the previous message. 
 
 ### How conversation context works
 
-The workspace resends up to five recent complete user/assistant exchanges with the current request, subject to a combined 30,000-character budget and a 12,288-token model context setting (character counts are approximate token budgets). Older turns are omitted when needed; the interface displays the context limit. It does not train or change the model with each message, and it does not automatically summarize earlier turns. For a longer exchange, ask for a short summary, review it, and use only the safe information you need in a new chat.
+The workspace resends up to five recent complete user/assistant exchanges with the current request, subject to a combined 30,000-character budget and an adaptive model context of up to 12,288 tokens (character counts are approximate token budgets). Older complete turns are omitted when needed; the interface reports these omissions and the selected context. It does not train or change the model with each message, and it does not automatically summarize earlier turns. For a longer exchange, ask for a short summary, review it, and use only the safe information you need in a new chat.
 
 By default conversations stay in the open page's memory. New conversation opens a fresh thread; old threads remain available until the page closes. Settings allows explicit opt-in to unencrypted local browser history and text or JSON exports. Supported browsers also offer an explicit folder picker. Turning off history removes Note's saved browser entry, but not already exported files or forensic traces. Choose a non-synced folder; browser, OS and backup settings remain your responsibility.
 

@@ -237,7 +237,7 @@ class BrowserTests(unittest.TestCase):
         page.locator("#prompt").fill("Synthetic first prompt")
         page.locator("#send").click()
         try:
-            page.locator(".streaming-draft .msg-body").wait_for()
+            page.wait_for_function("document.querySelector('.streaming-draft .msg-body')?.textContent.includes('Fictional')")
             self.assertIn("Fictional",page.locator(".streaming-draft .msg-body").inner_text())
             self.assertTrue(page.locator("#send").is_disabled())
             self.assertEqual(page.locator(".msg.assistant:not(.streaming-draft)").count(),0)
