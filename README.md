@@ -6,6 +6,8 @@ Learn how to install, run and evaluate an AI language model on your own computer
 
 **Version 0.2.0 · Educational preview**
 
+> UI refresh review branch: screenshots and previously recorded release evidence below describe the prior tested build. The revised UI requires fresh local acceptance before publication.
+
 > **Important:** Use this software only with fictional, generic or public information. Do not enter client information, clinical notes, recordings, case histories or other confidential material. This application has not been independently security-audited or clinically validated. Running AI locally is not, by itself, a guarantee of confidentiality or legal compliance. [Read the privacy and scope guidance](SECURITY.md).
 
 ![Note local writing workspace with OneClick branding](docs/screenshots/01-workspace.png)
@@ -114,7 +116,7 @@ python3 "$HOME/Downloads/local-llm-practice/run.py" setup
 py -3 "$HOME\Downloads\local-llm-practice\run.py" setup
 ```
 
-If your browser does not open, enter `http://127.0.0.1:8766` in its address bar. In the sidebar select **Set up a model** and choose your operating system.
+If your browser does not open, enter `http://127.0.0.1:8766` in its address bar. In **Settings**, select **Set up a model** and choose your operating system.
 
 ![Interactive setup with local device measurements](docs/screenshots/04-setup-mac.png)
 
@@ -188,9 +190,9 @@ python3 "$HOME/Downloads/local-llm-practice/run.py" --model qwen3:1.7b
 py -3 "$HOME\Downloads\local-llm-practice\run.py" --model qwen3:1.7b
 ```
 
-The app opens in your browser. If not, copy the printed local address, normally `http://127.0.0.1:8766`. Keep the command window open while you use it. Check the selected model and the **On device** status, and use non-confidential text only. The first response may take longer as Ollama loads the model.
+The app opens in your browser. If not, copy the printed local address, normally `http://127.0.0.1:8766`. Keep the command window open while you use it. Check the selected model and the **On device** status under Settings → Privacy & limits, and use non-confidential text only. The first response may take longer as Ollama loads the model.
 
-Note accepts up to 12,000 typed characters per message. Its writing shortcuts operate on the most recent reply. Import public standards in References, then select **Review against OPQ** or **Use references**. Relevant passages are selected by local lexical matching, and the exact excerpts used can be inspected beneath the reply. The model cannot establish professional compliance. The larger context can use more memory and make small-model generation slower. Refreshed desktop and mobile screenshots use explicitly labelled scripted replies; they do not represent live model output.
+Note accepts up to 12,000 typed characters per message. Its writing shortcuts operate on the most recent reply. Import public standards in Settings → References, then select **Review against OPQ** or **Use references**. Relevant passages are selected by local lexical matching, and the exact excerpts used can be inspected beneath the reply. The model cannot establish professional compliance. The larger context can use more memory and make small-model generation slower. Refreshed desktop and mobile screenshots use explicitly labelled scripted replies; they do not represent live model output.
 
 The workspace has a white theme and a dark theme, a prompt library, model setup and privacy guidance. Use the sun/moon button to switch themes.
 
@@ -234,11 +236,11 @@ Check whether the model follows the instructions and uses the previous message. 
 
 The workspace resends up to five recent complete user/assistant exchanges with the current request, subject to a combined 30,000-character budget and a 12,288-token model context setting (character counts are approximate token budgets). Older turns are omitted when needed; the interface displays the context limit. It does not train or change the model with each message, and it does not automatically summarize earlier turns. For a longer exchange, ask for a short summary, review it, and use only the safe information you need in a new chat.
 
-By default conversations stay in the open page's memory. New conversation opens a fresh thread; old threads remain available until the page closes. Settings allows explicit opt-in to unencrypted local browser history and text or JSON exports. Supported browsers also offer an explicit folder picker. Turning off history removes Note's saved browser entry, but not already exported files or forensic traces. Choose a non-synced folder; browser, OS and backup settings remain your responsibility.
+On first chat use, Note asks how to save conversations. Remembering chats in the browser is selected by default, but nothing new is saved until you confirm. Choose a local folder for an additional automatically updated `note-history.json` snapshot, browser-only storage, or session-only use. The folder option requires a compatible browser and permission; reconnect it in Settings when needed. Note does not encrypt browser history or folder files. Rename, export or delete conversations from their sidebar menus. Turning off history removes the saved browser entry and stops folder writes, but existing folder files, exports and forensic traces remain. Choose a private, non-synced folder; browser, operating system and backup settings remain your responsibility.
 
 ## 8. When finished, or when something goes wrong
 
-Select **New conversation**, close the browser tab, then return to the command window and press **Ctrl + C** to stop the workspace and its managed model process. The downloaded model stays on your disk for next time. You do not need to repeat the download for each session.
+Select **New chat**, close the browser tab, then return to the command window and press **Ctrl + C** to stop the workspace and its managed model process. The downloaded model stays on your disk for next time. You do not need to repeat the download for each session.
 
 | Problem | What to do |
 | --- | --- |
@@ -254,7 +256,7 @@ To reclaim model space, close the workspace and use Ollama's own model-managemen
 
 ## Privacy, limitations and professional responsibilities
 
-This project is designed for proportionate use of AI: learning and generic administrative drafting, not processing clinical information. It starts a loopback-only managed runtime, explicitly disables Ollama cloud features, checks the startup marker, restricts model tags, and does not expose tools, web search or external connectors. It does not intentionally log prompts. Conversation persistence is off by default; local browser history and exports are explicit options. These controls have limitations, and local software cannot guarantee the behaviour of your operating system, browser, other applications or a third-party runtime.
+This project is designed for proportionate use of AI: learning and generic administrative drafting, not processing clinical information. It starts a loopback-only managed runtime, explicitly disables Ollama cloud features, checks the startup marker, restricts model tags, and does not expose tools, web search or external connectors. It does not intentionally log prompts. Conversation persistence is selected by default in first-run setup but starts only after an explicit choice. Browser history, optional local folder snapshots and exports are unencrypted by Note. These controls have limitations, and local software cannot guarantee the behaviour of your operating system, browser, other applications or a third-party runtime.
 
 Read [SECURITY.md](SECURITY.md) before use. Avoid identifiable or confidential material, including indirectly identifying case details. Do not rely on this application for clinical decisions, diagnosis, treatment, crisis intervention or record keeping. Review all generated text and independently verify facts and references.
 
