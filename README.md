@@ -296,3 +296,15 @@ Report bugs using only fictional data. Report suspected security issues privatel
 **[Therapist in the Loop](https://therapistintheloop.org/)** is an AI-literacy initiative for mental health professionals. **[OneClick Practice](https://www.oneclickreceipts.com/)** develops administrative software for independent practitioners. This is a standalone educational project, not a OneClick practice account or a clinical product.
 
 Application source code and original documentation are provided under the [MIT License](LICENSE). Logos, trademarks and third-party models have their own rights and terms; see [branding](docs/branding.md). Model weights and external installers are not distributed here.
+
+## Inference profiles and NoteBench
+
+Note defaults to the `balanced` profile: adaptive context buckets (2,048–12,288 tokens, normally at least 4,096), streamed replies, one loaded model and one parallel request, requested eight-bit key/value cache and Flash Attention on supported backends, and at most 120 seconds of model retention when the OS reports normal memory pressure. For constrained devices, use `python3 run.py serve --model qwen3:1.7b --profile low-memory`; this releases the model after each reply. The `quality` profile requests the full-precision cache with bounded retention. The context estimate is conservative but is not an exact tokenizer; if a long request cannot fit, split it. The Settings panel can release model memory and displays local timings. See [NoteBench](docs/notebench.md) for measurement, interpretation and a blinded writing-quality review workflow.
+
+To compare the current installed Qwen3 1.7B with the legacy configuration, stop Note, then run:
+
+```sh
+python3 run.py bench --model qwen3:1.7b --suite smoke --profiles legacy,adaptive-f16,adaptive-q8,balanced
+```
+
+No model download, private chat data or cloud service is used by this benchmark. It writes synthetic results locally. The final model/cache configuration must be validated on the target hardware; measured improvements are not guaranteed.

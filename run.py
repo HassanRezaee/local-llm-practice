@@ -34,6 +34,8 @@ def main():
     parser.add_argument("--profiles", default="legacy,adaptive-f16,adaptive-q8,balanced", help="Comma-separated NoteBench profiles")
     parser.add_argument("--suite", choices=("smoke", "full"), default="smoke")
     parser.add_argument("--repeats", type=int, default=1, help="NoteBench repeated case sequences")
+    parser.add_argument("--seed", type=int, default=20261210, help="NoteBench deterministic order")
+    parser.add_argument("--output-tokens", type=int, default=1200, help="Fixed NoteBench output limit for all profiles")
     parser.add_argument("--output", default="bench-results", help="NoteBench output directory")
     parser.add_argument("--demo", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--port", type=int, default=8766, help="Local web UI port")
@@ -61,7 +63,7 @@ def main():
             return 0
         if args.action == "bench":
             from practice_local.notebench import run_benchmark
-            return run_benchmark(args.model, args.profiles, args.suite, args.repeats, args.output)
+            return run_benchmark(args.model, args.profiles, args.suite, args.repeats, args.output, args.seed, args.output_tokens)
         if args.action == "setup":
             serve(SetupRuntime(), args.port, not args.no_browser, args.model)
             return 0
