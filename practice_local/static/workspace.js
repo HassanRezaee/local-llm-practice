@@ -23,14 +23,14 @@ function readLocal(key,fallback){try{const value=localStorage.getItem(key);retur
 function decodeThreads(data){
  if(!data||!Array.isArray(data.threads))return null;
  const threads=snapshotThreads(data.threads.filter(t=>t&&typeof t.id==='string'&&/^[a-zA-Z0-9-]{1,100}$/.test(t.id)&&typeof t.title==='string'&&typeof t.model==='string'&&typeof t.updated==='string'&&Array.isArray(t.messages)&&t.messages.length<=200).slice(0,100));
- return {threads,active:threads.some(t=>t.id===data.active)?data.active:null};
+ return {threads,active:threads.some(t=>t.id===data.active)?data.active:null,savedAt:typeof data.savedAt==='string'?data.savedAt:''};
 }
 function loadThreads(){
  const mode=readLocal(NOTE_PREF,null);
  const configured=['folder','browser','session'].includes(mode);
  const remember=mode!=='session';
  const data=remember?decodeThreads(readLocal(NOTE_STORAGE,null)):null;
- return {remember,configured,mode:configured?mode:null,threads:data?.threads||[],active:data?.active||null};
+ return {remember,configured,mode:configured?mode:null,threads:data?.threads||[],active:data?.active||null,savedAt:data?.savedAt||''};
 }
 function mergeThreads(current, incoming){
  const merged=new Map(current.map(t=>[t.id,t]));
